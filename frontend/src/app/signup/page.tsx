@@ -1,0 +1,8 @@
+'use client';
+import { useState } from 'react';
+const API=process.env.NEXT_PUBLIC_API_URL||'http://localhost:4000';
+export default function SignupPage(){
+ const [name,setName]=useState(''),[email,setEmail]=useState(''),[password,setPassword]=useState(''),[message,setMessage]=useState('');
+ async function submit(e:React.FormEvent){e.preventDefault();setMessage('');try{const r=await fetch(`${API}/auth/signup`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,email,password,role:'OWNER'})});const d=await r.json();if(!r.ok)throw new Error(d.message||'Signup failed');setMessage('Owner account created. You can now log in.');}catch(e){setMessage(e instanceof Error?e.message:'Signup failed');}}
+ return <div className="min-h-screen grid place-items-center p-5"><form onSubmit={submit} className="w-full max-w-md bg-white p-8 rounded-2xl border shadow-sm"><h1 className="text-2xl font-bold">Create owner account</h1><p className="text-sm text-slate-500 mt-2 mb-6">Initial business administrator setup.</p><input className="w-full border rounded-lg p-3 mb-3" placeholder="Full name" required value={name} onChange={e=>setName(e.target.value)}/><input className="w-full border rounded-lg p-3 mb-3" type="email" placeholder="Email" required value={email} onChange={e=>setEmail(e.target.value)}/><input className="w-full border rounded-lg p-3 mb-4" type="password" minLength={8} placeholder="Password (min 8 characters)" required value={password} onChange={e=>setPassword(e.target.value)}/><button className="w-full bg-brand text-white rounded-lg p-3">Create account</button>{message&&<p className="mt-4 text-sm">{message}</p>}</form></div>;
+}
