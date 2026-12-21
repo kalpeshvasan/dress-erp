@@ -55,6 +55,10 @@ Frontend runs at `http://localhost:3000`.
 - `POST /dresses`
 - `GET /customers`
 - `POST /customers`
+- `PATCH /customers/:id`
+- `GET /suppliers`
+- `POST /suppliers`
+- `PATCH /suppliers/:id`
 - `GET /orders`
 - `POST /orders`
 - `GET /payments`
@@ -67,6 +71,14 @@ Frontend runs at `http://localhost:3000`.
 - `POST /expenses/upload-receipt`
 - `GET /employees`
 - `POST /employees`
+- `PATCH /employees/:id`
+- `DELETE /employees/:id` (only when no salary or leave history is linked)
+- `GET /employee-salaries`
+- `POST /employee-salaries`
+- `PATCH /employee-salaries/:id/status`
+- `GET /employee-leaves`
+- `POST /employee-leaves`
+- `PATCH /employee-leaves/:id/status`
 - `GET /designs`
 - `POST /designs`
 - `GET /collections`
@@ -84,6 +96,10 @@ The payments page shows customer receivables from orders, supplier payables,
 and a unified history of received and outgoing transactions.
 The expenses page records categorized expenses and receipts, with monthly and
 yearly expense charts.
+Party/customer records include order balances and transaction histories.
+Supplier records combine contact details with inventory purchase history and
+payable balances. The Reports module provides monthly/yearly summaries with
+Excel-compatible workbook and PDF exports.
 
 ## First account
 Use `POST /auth/signup` to create the first owner account. The signup endpoint is intended for initial setup; disable public signup or restrict it to owner invitations before deployment.

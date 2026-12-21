@@ -1,7 +1,27 @@
-import { IsOptional } from 'class-validator';
+import { PartialType } from '@nestjs/mapped-types';
+import {
+  IsEmail,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+} from 'class-validator';
+
 export class CreateCustomerDto {
-  name!: any;
-  phone!: any;
-  email!: any;
-  address!: any;
+  @IsString()
+  @IsNotEmpty()
+  name!: string;
+
+  @IsOptional()
+  @IsString()
+  phone?: string;
+
+  @IsOptional()
+  @IsEmail()
+  email?: string;
+
+  @IsOptional()
+  @IsString()
+  address?: string;
 }
+
+export class UpdateCustomerDto extends PartialType(CreateCustomerDto) {}

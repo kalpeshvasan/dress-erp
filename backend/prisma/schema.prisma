@@ -45,6 +45,16 @@ enum LeaveStatus {
   REJECTED
 }
 
+enum EmployeeStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum SalaryStatus {
+  PENDING
+  PAID
+}
+
 enum StockMovementType {
   OPENING
   PURCHASE
@@ -240,9 +250,13 @@ model Employee {
   employeeCode  String          @unique
   name          String
   phone         String?
+  address       String?
+  joiningDate   DateTime?
   jobTitle      String?
   monthlySalary Decimal?        @db.Decimal(12, 2)
+  status        EmployeeStatus  @default(ACTIVE)
   leaves        EmployeeLeave[]
+  salaries      EmployeeSalary[]
   createdAt     DateTime        @default(now())
   updatedAt     DateTime        @updatedAt
 }
@@ -251,9 +265,27 @@ model EmployeeLeave {
   id         String      @id @default(cuid())
   employeeId String
   employee   Employee    @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  leaveType  String      @default("OTHER")
   startDate  DateTime
   endDate    DateTime
+  totalDays  Int         @default(1)
   reason     String?
   status     LeaveStatus @default(PENDING)
   createdAt  DateTime    @default(now())
+}
+
+model EmployeeSalary {
+  id            String       @id @default(cuid())
+  employeeId    String
+  employee      Employee     @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  basicSalary   Decimal      @db.Decimal(12, 2)
+  bonus         Decimal      @default(0) @db.Decimal(12, 2)
+  advanceSalary Decimal      @default(0) @db.Decimal(12, 2)
+  deductions    Decimal      @default(0) @db.Decimal(12, 2)
+  netSalary     Decimal      @db.Decimal(12, 2)
+  paymentDate   DateTime
+  status        SalaryStatus @default(PENDING)
+  createdAt     DateTime     @default(now())
+
+  @@index([employeeId, paymentDate])
 }

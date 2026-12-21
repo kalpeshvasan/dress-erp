@@ -11,13 +11,14 @@ import { EmployeesModule } from './employees/employees.module';
 import { DesignsModule } from './designs/designs.module';
 import { CollectionsModule } from './collections/collections.module';
 import { InventoryModule } from './inventory/inventory.module';
+import { SuppliersModule } from './suppliers/suppliers.module';
 
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
     PrismaModule, AuthModule, DressesModule, CustomersModule, OrdersModule,
     PaymentsModule, ExpensesModule, EmployeesModule, DesignsModule,
-    CollectionsModule, InventoryModule
+    CollectionsModule, InventoryModule, SuppliersModule
   ],
 })
 export class AppModule {}

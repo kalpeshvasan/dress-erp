@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   LayoutDashboard,
   Shirt,
@@ -11,6 +11,10 @@ import {
   Palette,
   Layers,
   Receipt,
+  UserRound,
+  Truck,
+  BarChart3,
+  LogOut,
 } from "lucide-react";
 const links = [
   ["Dashboard", "/dashboard", LayoutDashboard],
@@ -21,11 +25,22 @@ const links = [
   ["Employees", "/employees", Users],
   ["Collections", "/collections", Layers],
   ["Expenses", "/expenses", Receipt],
+  ["Party / Customers", "/customers", UserRound],
+  ["Suppliers", "/suppliers", Truck],
+  ["Reports", "/reports", BarChart3],
 ] as const;
 export default function Sidebar() {
   const path = usePathname();
+  const router = useRouter();
+
+  function logout() {
+    localStorage.removeItem("dress_erp_token");
+    router.replace("/login");
+    router.refresh();
+  }
+
   return (
-    <aside className="w-64 shrink-0 bg-[#172033] text-white min-h-screen p-5">
+    <aside className="flex min-h-screen w-64 shrink-0 flex-col bg-[#172033] p-5 text-white">
       <div className="text-xl font-bold tracking-wide mb-9">✦ DRESS ERP</div>
       <nav className="space-y-2">
         {links.map(([label, href, Icon]) => (
@@ -39,8 +54,15 @@ export default function Sidebar() {
           </Link>
         ))}
       </nav>
-      <div className="mt-10 text-xs text-slate-400">
-        Manufacturing workspace
+      <div className="mt-auto pt-8">
+        <button
+          type="button"
+          onClick={logout}
+          className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm text-slate-300 hover:bg-white/10 hover:text-white"
+        >
+          <LogOut size={18} />
+          Logout
+        </button>
       </div>
     </aside>
   );
