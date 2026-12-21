@@ -29,6 +29,7 @@ type Order = {
   orderDate: string;
   createdAt: string;
   deliveryDate?: string | null;
+  dueDate?: string | null;
   deliveryAddress?: string | null;
   status: OrderStatus;
   totalAmount: number | string;
@@ -55,6 +56,7 @@ type EditOrderForm = {
   address: string;
   orderDate: string;
   deliveryDate: string;
+  dueDate: string;
   deliveryAddress: string;
   status: OrderStatus;
   notes: string;
@@ -64,6 +66,7 @@ type UpdateOrderPayload = {
   customer: { name: string; phone: string; address: string };
   orderDate: string;
   deliveryDate?: string;
+  dueDate?: string;
   deliveryAddress: string;
   status: OrderStatus;
   notes: string;
@@ -415,6 +418,7 @@ function FragmentRow({
     address: order.customer.address ?? "",
     orderDate: localDate(order.orderDate),
     deliveryDate: localDate(order.deliveryDate),
+    dueDate: localDate(order.dueDate ?? order.deliveryDate),
     deliveryAddress: order.deliveryAddress ?? "",
     status: order.status,
     notes: order.notes ?? "",
@@ -482,6 +486,9 @@ function FragmentRow({
       orderDate: new Date(`${editForm.orderDate}T00:00:00`).toISOString(),
       deliveryDate: editForm.deliveryDate
         ? new Date(`${editForm.deliveryDate}T00:00:00`).toISOString()
+        : undefined,
+      dueDate: editForm.dueDate
+        ? new Date(`${editForm.dueDate}T00:00:00`).toISOString()
         : undefined,
       deliveryAddress: editForm.deliveryAddress.trim(),
       status: editForm.status,
@@ -554,6 +561,7 @@ function FragmentRow({
                       address: order.customer.address ?? "",
                       orderDate: localDate(order.orderDate),
                       deliveryDate: localDate(order.deliveryDate),
+                      dueDate: localDate(order.dueDate ?? order.deliveryDate),
                       deliveryAddress: order.deliveryAddress ?? "",
                       status: order.status,
                       notes: order.notes ?? "",
@@ -638,6 +646,15 @@ function FragmentRow({
                       type="date"
                       value={editForm.deliveryDate}
                       onChange={(event) => updateEditField("deliveryDate", event.target.value)}
+                      className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                    />
+                  </label>
+                  <label className="text-xs font-medium text-slate-600">
+                    Payment Due Date
+                    <input
+                      type="date"
+                      value={editForm.dueDate}
+                      onChange={(event) => updateEditField("dueDate", event.target.value)}
                       className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
                     />
                   </label>

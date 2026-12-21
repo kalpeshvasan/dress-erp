@@ -20,7 +20,7 @@ type OrderStatus =
   | "READY"
   | "DELIVERED"
   | "CANCELLED";
-type PaymentMode = "CASH" | "UPI" | "BANK_TRANSFER";
+type PaymentMode = "CASH" | "UPI" | "BANK_TRANSFER" | "CHEQUE";
 type OrderLine = { dressCode: string; quantity: string; unitPrice: string };
 
 const today = () => {
@@ -72,6 +72,7 @@ export default function NewOrderPage() {
     address: "",
     orderDate: today(),
     deliveryDate: "",
+    dueDate: "",
     deliveryAddress: "",
   });
   const [items, setItems] = useState<OrderLine[]>([
@@ -194,6 +195,11 @@ export default function NewOrderPage() {
           deliveryDate: customer.deliveryDate
             ? new Date(`${customer.deliveryDate}T00:00:00`).toISOString()
             : undefined,
+          dueDate: customer.dueDate
+            ? new Date(`${customer.dueDate}T00:00:00`).toISOString()
+            : customer.deliveryDate
+              ? new Date(`${customer.deliveryDate}T00:00:00`).toISOString()
+              : undefined,
           deliveryAddress: customer.deliveryAddress.trim(),
           status,
           items: items.map((item) => ({
@@ -472,6 +478,7 @@ export default function NewOrderPage() {
                 <option value="CASH">Cash</option>
                 <option value="UPI">UPI</option>
                 <option value="BANK_TRANSFER">Bank Transfer</option>
+                <option value="CHEQUE">Cheque</option>
               </select>
             </label>
             <label className="text-sm font-medium text-slate-700">
@@ -480,6 +487,15 @@ export default function NewOrderPage() {
                 readOnly
                 value={paymentStatus}
                 className={`${inputClass} bg-slate-50`}
+              />
+            </label>
+            <label className="text-sm font-medium text-slate-700">
+              Payment Due Date
+              <input
+                type="date"
+                value={customer.dueDate}
+                onChange={(event) => updateCustomer("dueDate", event.target.value)}
+                className={inputClass}
               />
             </label>
             <label className="text-sm font-medium text-slate-700">

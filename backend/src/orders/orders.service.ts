@@ -80,6 +80,11 @@ export class OrdersService {
           customerId: party.id,
           orderDate,
           deliveryDate: dto.deliveryDate ? new Date(dto.deliveryDate) : null,
+          dueDate: dto.dueDate
+            ? new Date(dto.dueDate)
+            : dto.deliveryDate
+              ? new Date(dto.deliveryDate)
+              : null,
           deliveryAddress: dto.deliveryAddress || null,
           status: dto.status,
           totalAmount,
@@ -171,6 +176,11 @@ export class OrdersService {
           customerId: customer.id,
           orderDate: new Date(dto.orderDate),
           deliveryDate: dto.deliveryDate ? new Date(dto.deliveryDate) : null,
+          dueDate: dto.dueDate
+            ? new Date(dto.dueDate)
+            : dto.deliveryDate
+              ? new Date(dto.deliveryDate)
+              : null,
           deliveryAddress: dto.deliveryAddress || null,
           status: dto.status,
           totalAmount,

@@ -29,8 +29,14 @@ enum PaymentMode {
   CASH
   UPI
   BANK_TRANSFER
+  CHEQUE
   CARD
   OTHER
+}
+
+enum PaymentDirection {
+  RECEIVED
+  GIVEN
 }
 
 enum LeaveStatus {
@@ -44,6 +50,8 @@ enum StockMovementType {
   PURCHASE
   PRODUCTION
   SALE
+  RESERVED
+  RELEASED
   RETURN
   DAMAGE
   ADJUSTMENT
@@ -81,46 +89,50 @@ model Supplier {
 }
 
 model Dress {
-  id                String             @id @default(cuid())
-  dressCode         String             @unique
+  id                String            @id @default(cuid())
+  dressCode         String            @unique
   name              String
   category          String?
   designNumber      String?
   fabricType        String?
   color             String?
   size              String?
-  manufacturingCost Decimal            @default(0) @db.Decimal(12, 2)
-  sellingPrice      Decimal            @default(0) @db.Decimal(12, 2)
+  manufacturingCost Decimal           @default(0) @db.Decimal(12, 2)
+  sellingPrice      Decimal           @default(0) @db.Decimal(12, 2)
   imageUrl          String?
-  active            Boolean            @default(true)
+  imageUrls         String[]          @default([])
+  description       String?
+  manufacturingDate DateTime?
+  stockAddedDate    DateTime?
+  active            Boolean           @default(true)
   inventory         Inventory?
   orderItems        OrderItem[]
   stockMovements    StockMovement[]
   collectionDresses CollectionDress[]
-  createdAt         DateTime           @default(now())
-  updatedAt         DateTime           @updatedAt
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
 }
 
 model Design {
-  id          String   @id @default(cuid())
-  designNumber String @unique
-  name        String
-  description String?
-  imageUrl    String?
-  active      Boolean  @default(true)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  id           String   @id @default(cuid())
+  designNumber String   @unique
+  name         String
+  description  String?
+  imageUrl     String?
+  active       Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
 }
 
 model Collection {
-  id          String             @id @default(cuid())
+  id          String            @id @default(cuid())
   name        String
   season      String?
   description String?
   imageUrl    String?
   dresses     CollectionDress[]
-  createdAt   DateTime           @default(now())
-  updatedAt   DateTime           @updatedAt
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
 }
 
 model CollectionDress {
@@ -128,25 +140,27 @@ model CollectionDress {
   dressId      String
   collection   Collection @relation(fields: [collectionId], references: [id], onDelete: Cascade)
   dress        Dress      @relation(fields: [dressId], references: [id], onDelete: Cascade)
+
   @@id([collectionId, dressId])
 }
 
 model Order {
-  id          String      @id @default(cuid())
-  orderNumber String      @unique
-  customerId  String
-  customer    Customer    @relation(fields: [customerId], references: [id])
-  orderDate   DateTime    @default(now())
-  deliveryDate DateTime?
-  status      OrderStatus @default(NEW)
-  totalAmount Decimal     @default(0) @db.Decimal(12, 2)
-  notes       String?
+  id              String      @id @default(cuid())
+  orderNumber     String      @unique
+  customerId      String
+  customer        Customer    @relation(fields: [customerId], references: [id])
+  orderDate       DateTime    @default(now())
+  deliveryDate    DateTime?
+  dueDate         DateTime?
+  status          OrderStatus @default(NEW)
+  totalAmount     Decimal     @default(0) @db.Decimal(12, 2)
+  notes           String?
   deliveryAddress String?
-  referenceImages  String[] @default([])
-  items       OrderItem[]
-  payments    Payment[]
-  createdAt   DateTime    @default(now())
-  updatedAt   DateTime    @updatedAt
+  referenceImages String[]    @default([])
+  items           OrderItem[]
+  payments        Payment[]
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
 }
 
 model OrderItem {
@@ -170,46 +184,67 @@ model Inventory {
 }
 
 model StockMovement {
-  id        String             @id @default(cuid())
-  dressId   String
-  dress     Dress              @relation(fields: [dressId], references: [id])
-  type      StockMovementType
-  quantity  Int
-  reference String?
-  note      String?
-  createdAt DateTime           @default(now())
+  id           String            @id @default(cuid())
+  dressId      String
+  dress        Dress             @relation(fields: [dressId], references: [id])
+  type         StockMovementType
+  quantity     Int
+  reference    String?
+  note         String?
+  supplierName String?
+  unitCost     Decimal?          @db.Decimal(12, 2)
+  createdAt    DateTime          @default(now())
 }
 
 model Payment {
-  id        String      @id @default(cuid())
+  id        String           @id @default(cuid())
   orderId   String?
-  order     Order?      @relation(fields: [orderId], references: [id], onDelete: Restrict)
-  amount    Decimal     @db.Decimal(12, 2)
+  order     Order?           @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  payableId String?
+  payable   Payable?         @relation(fields: [payableId], references: [id], onDelete: Restrict)
+  direction PaymentDirection @default(RECEIVED)
+  partyName String?
+  amount    Decimal          @db.Decimal(12, 2)
   mode      PaymentMode
-  paidAt    DateTime    @default(now())
+  paidAt    DateTime         @default(now())
   reference String?
   note      String?
 }
 
+model Payable {
+  id           String    @id @default(cuid())
+  supplierName String
+  description  String
+  totalAmount  Decimal   @db.Decimal(12, 2)
+  dueDate      DateTime
+  payments     Payment[]
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+}
+
 model Expense {
-  id          String   @id @default(cuid())
-  category    String
-  description String?
-  amount      Decimal  @db.Decimal(12, 2)
-  expenseDate DateTime @default(now())
-  createdAt   DateTime @default(now())
+  id            String       @id @default(cuid())
+  title         String?
+  category      String
+  description   String?
+  amount        Decimal      @db.Decimal(12, 2)
+  expenseDate   DateTime     @default(now())
+  paymentMethod PaymentMode?
+  paidTo        String?
+  receiptUrl    String?
+  createdAt     DateTime     @default(now())
 }
 
 model Employee {
-  id          String        @id @default(cuid())
-  employeeCode String       @unique
-  name        String
-  phone       String?
-  jobTitle    String?
-  monthlySalary Decimal?    @db.Decimal(12, 2)
-  leaves      EmployeeLeave[]
-  createdAt   DateTime      @default(now())
-  updatedAt   DateTime      @updatedAt
+  id            String          @id @default(cuid())
+  employeeCode  String          @unique
+  name          String
+  phone         String?
+  jobTitle      String?
+  monthlySalary Decimal?        @db.Decimal(12, 2)
+  leaves        EmployeeLeave[]
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
 }
 
 model EmployeeLeave {

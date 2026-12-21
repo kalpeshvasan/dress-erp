@@ -1,0 +1,12 @@
+ALTER TYPE "StockMovementType" ADD VALUE 'RESERVED';
+ALTER TYPE "StockMovementType" ADD VALUE 'RELEASED';
+
+ALTER TABLE "Dress"
+ADD COLUMN "imageUrls" TEXT[] NOT NULL DEFAULT ARRAY[]::TEXT[],
+ADD COLUMN "description" TEXT,
+ADD COLUMN "manufacturingDate" TIMESTAMP(3),
+ADD COLUMN "stockAddedDate" TIMESTAMP(3);
+
+ALTER TABLE "StockMovement"
+ADD COLUMN "supplierName" TEXT,
+ADD COLUMN "unitCost" DECIMAL(12,2);

@@ -64,6 +64,18 @@ type InventoryItem = {
 
 type DressResponse = { data: { id: string }[]; total: number };
 
+type InventoryResponse = {
+  stock: {
+    name: string;
+    dressCode: string;
+    inventory?: {
+      availableQuantity: number;
+      reservedQuantity: number;
+      minimumQuantity: number;
+    } | null;
+  }[];
+};
+
 type DashboardData = {
   orders: Order[];
   dresses: number;
@@ -202,15 +214,20 @@ export default function DashboardPage() {
       api<DressResponse>("/dresses?limit=100"),
       api<Payment[]>("/payments"),
       api<Expense[]>("/expenses"),
-      api<InventoryItem[]>("/inventory"),
+      api<InventoryResponse>("/inventory"),
     ])
-      .then(([orders, dresses, payments, expenses, inventory]) => {
+      .then(([orders, dresses, payments, expenses, inventoryResponse]) => {
         setData({
           orders,
           dresses: dresses.total,
           payments,
           expenses,
-          inventory,
+          inventory: inventoryResponse.stock.map((dress) => ({
+            availableQuantity: dress.inventory?.availableQuantity ?? 0,
+            reservedQuantity: dress.inventory?.reservedQuantity ?? 0,
+            minimumQuantity: dress.inventory?.minimumQuantity ?? 0,
+            dress: { name: dress.name, dressCode: dress.dressCode },
+          })),
         });
       })
       .catch((cause) =>

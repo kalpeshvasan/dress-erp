@@ -56,6 +56,10 @@ export class CreateOrderDto {
   deliveryDate?: string;
 
   @IsOptional()
+  @IsDateString()
+  dueDate?: string;
+
+  @IsOptional()
   @IsString()
   deliveryAddress?: string;
 
@@ -102,6 +106,10 @@ export class UpdateOrderDto {
   @IsOptional()
   @IsDateString()
   deliveryDate?: string;
+
+  @IsOptional()
+  @IsDateString()
+  dueDate?: string;
 
   @IsOptional()
   @IsString()

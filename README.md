@@ -59,8 +59,12 @@ Frontend runs at `http://localhost:3000`.
 - `POST /orders`
 - `GET /payments`
 - `POST /payments`
+- `GET /payments/overview`
+- `POST /payments/payables`
+- `POST /payments/payables/:id/payments`
 - `GET /expenses`
 - `POST /expenses`
+- `POST /expenses/upload-receipt`
 - `GET /employees`
 - `POST /employees`
 - `GET /designs`
@@ -68,8 +72,18 @@ Frontend runs at `http://localhost:3000`.
 - `GET /collections`
 - `POST /collections`
 - `GET /inventory`
+- `POST /inventory/stock`
+- `POST /inventory/movements`
 
 All routes except signup/login require `Authorization: Bearer <token>`.
+
+The inventory page summarizes available, reserved, sold, and low-stock dresses.
+Stock entries create purchase history records; stock movements track
+reservations, sales, releases, returns, damage, and adjustments.
+The payments page shows customer receivables from orders, supplier payables,
+and a unified history of received and outgoing transactions.
+The expenses page records categorized expenses and receipts, with monthly and
+yearly expense charts.
 
 ## First account
 Use `POST /auth/signup` to create the first owner account. The signup endpoint is intended for initial setup; disable public signup or restrict it to owner invitations before deployment.
