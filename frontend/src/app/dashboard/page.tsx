@@ -19,7 +19,6 @@ import {
   AlertTriangle,
   ArrowDownRight,
   ArrowUpRight,
-  Banknote,
   CheckCircle2,
   Clock3,
   Package,
@@ -28,6 +27,7 @@ import {
   Wallet,
 } from "lucide-react";
 import AppShell from "@/components/AppShell";
+import PageHeader from "@/components/PageHeader";
 import { api } from "@/lib/api";
 
 type Order = {
@@ -115,20 +115,40 @@ const isCompleted = (status: string) => status === "DELIVERED";
 const isProcessing = (status: string) =>
   status === "IN_PRODUCTION" || status === "READY";
 
+const PIE_COLORS = [
+  "#6366f1",
+  "#10b981",
+  "#f59e0b",
+  "#ec4899",
+  "#0ea5e9",
+  "#8b5cf6",
+];
+
 function Panel({
   title,
   subtitle,
+  badge,
   children,
 }: {
   title: string;
   subtitle?: string;
+  badge?: string;
   children: React.ReactNode;
 }) {
   return (
-    <section className="min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white">
-      <div className="border-b border-slate-100 px-5 py-4">
-        <h2 className="font-semibold text-slate-900">{title}</h2>
-        {subtitle && <p className="mt-1 text-xs text-slate-500">{subtitle}</p>}
+    <section className="min-w-0 overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-sm">
+      <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-6 py-4">
+        <div>
+          <h2 className="text-base font-semibold text-slate-900">{title}</h2>
+          {subtitle && (
+            <p className="mt-0.5 text-xs text-slate-500">{subtitle}</p>
+          )}
+        </div>
+        {badge && (
+          <span className="shrink-0 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-[11px] font-medium text-slate-600">
+            {badge}
+          </span>
+        )}
       </div>
       {children}
     </section>
@@ -147,10 +167,10 @@ function DataTable({
   return (
     <div className="overflow-x-auto">
       <table className="w-full min-w-[480px] text-left text-sm">
-        <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+        <thead className="border-b border-slate-100 bg-slate-50/80 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
           <tr>
             {headers.map((header) => (
-              <th key={header} className="px-5 py-3 font-medium">
+              <th key={header} className="px-6 py-3">
                 {header}
               </th>
             ))}
@@ -159,9 +179,12 @@ function DataTable({
         <tbody className="divide-y divide-slate-100">
           {rows.length ? (
             rows.map((row, rowIndex) => (
-              <tr key={rowIndex} className="text-slate-700">
+              <tr
+                key={rowIndex}
+                className="text-slate-700 transition-colors hover:bg-slate-50/90"
+              >
                 {row.map((cell, cellIndex) => (
-                  <td key={cellIndex} className="px-5 py-3.5">
+                  <td key={cellIndex} className="px-6 py-3.5">
                     {cell}
                   </td>
                 ))}
@@ -171,7 +194,7 @@ function DataTable({
             <tr>
               <td
                 colSpan={headers.length}
-                className="px-5 py-10 text-center text-slate-500"
+                className="px-6 py-10 text-center text-sm text-slate-500"
               >
                 {emptyText}
               </td>
@@ -185,22 +208,92 @@ function DataTable({
 
 function StatusBadge({ status }: { status: string }) {
   const styles: Record<string, string> = {
-    NEW: "bg-sky-50 text-sky-700",
-    CONFIRMED: "bg-indigo-50 text-indigo-700",
-    IN_PRODUCTION: "bg-amber-50 text-amber-700",
-    READY: "bg-emerald-50 text-emerald-700",
-    DELIVERED: "bg-slate-100 text-slate-600",
-    CANCELLED: "bg-rose-50 text-rose-700",
+    NEW: "bg-sky-50 text-sky-700 ring-sky-600/20",
+    CONFIRMED: "bg-indigo-50 text-indigo-700 ring-indigo-600/20",
+    IN_PRODUCTION: "bg-amber-50 text-amber-700 ring-amber-600/20",
+    READY: "bg-emerald-50 text-emerald-700 ring-emerald-600/20",
+    DELIVERED: "bg-slate-100 text-slate-700 ring-slate-600/15",
+    CANCELLED: "bg-rose-50 text-rose-700 ring-rose-600/20",
   };
   const label = status.replaceAll("_", " ").toLowerCase();
   return (
     <span
-      className={`inline-flex rounded-full px-2.5 py-1 text-xs font-medium capitalize ${
-        styles[status] ?? "bg-slate-100 text-slate-600"
+      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium capitalize ring-1 ring-inset ${
+        styles[status] ?? "bg-slate-100 text-slate-600 ring-slate-600/15"
       }`}
     >
+      <span className="h-1.5 w-1.5 rounded-full bg-current opacity-70" />
       {label}
     </span>
+  );
+}
+
+function DonutWithLegend({
+  items,
+  formatValue = (v: number) => v.toLocaleString("en-IN"),
+}: {
+  items: { name: string; value: number; color: string }[];
+  formatValue?: (value: number) => string;
+}) {
+  const total = items.reduce((sum, item) => sum + item.value, 0);
+
+  return (
+    <div className="flex h-72 flex-col items-center justify-between gap-4 p-4 sm:flex-row">
+      <div className="relative h-52 w-full min-w-0 flex-1 sm:h-full">
+        <ResponsiveContainer width="100%" height="100%">
+          <PieChart>
+            <Pie
+              data={items}
+              dataKey="value"
+              nameKey="name"
+              innerRadius={58}
+              outerRadius={88}
+              paddingAngle={3}
+            >
+              {items.map((entry) => (
+                <Cell key={entry.name} fill={entry.color} stroke="none" />
+              ))}
+            </Pie>
+            <Tooltip
+              formatter={(value) => formatValue(Number(value))}
+              contentStyle={{
+                borderRadius: "12px",
+                borderColor: "#e2e8f0",
+                fontSize: "12px",
+              }}
+            />
+          </PieChart>
+        </ResponsiveContainer>
+        <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+          <span className="text-[11px] font-medium uppercase tracking-wider text-slate-400">
+            Total
+          </span>
+          <span className="text-lg font-bold text-slate-900">
+            {total.toLocaleString("en-IN")}
+          </span>
+        </div>
+      </div>
+
+      <div className="w-full space-y-2.5 sm:w-44">
+        {items.map((item) => (
+          <div
+            key={item.name}
+            className="flex items-center justify-between rounded-xl border border-slate-100 bg-slate-50/70 px-3 py-2 text-xs"
+          >
+            <span className="flex items-center gap-2 font-medium text-slate-600">
+              <span
+                className="h-2.5 w-2.5 rounded-full"
+                style={{ backgroundColor: item.color }}
+              />
+              {item.name}
+            </span>
+            <span className="font-semibold text-slate-900">
+              {formatValue(item.value)}
+            </span>
+          </div>
+        ))}
+      </div>
+    </div>
   );
 }
 
@@ -263,7 +356,10 @@ export default function DashboardPage() {
           amount(order.totalAmount) - (paymentsByOrder.get(order.id) ?? 0),
         ),
       }))
-      .filter(({ order, outstanding }) => !isCancelled(order.status) && outstanding > 0)
+      .filter(
+        ({ order, outstanding }) =>
+          !isCancelled(order.status) && outstanding > 0,
+      )
       .sort((a, b) => b.outstanding - a.outstanding);
 
     const recentExpenses = [...data.expenses].sort(
@@ -287,7 +383,11 @@ export default function DashboardPage() {
 
     const months = Array.from({ length: 6 }, (_, index) => {
       const date = new Date(now.getFullYear(), now.getMonth() - 5 + index, 1);
-      return { date, key: monthKey(date), label: date.toLocaleDateString("en-IN", { month: "short" }) };
+      return {
+        date,
+        key: monthKey(date),
+        label: date.toLocaleDateString("en-IN", { month: "short" }),
+      };
     });
     const monthlySales = months.map(({ key, label }) => ({
       month: label,
@@ -306,7 +406,12 @@ export default function DashboardPage() {
       const cost = data.expenses
         .filter((expense) => monthKey(new Date(expense.expenseDate)) === key)
         .reduce((total, expense) => total + amount(expense.amount), 0);
-      return { month: label, revenue: income, expenses: cost, profit: income - cost };
+      return {
+        month: label,
+        revenue: income,
+        expenses: cost,
+        profit: income - cost,
+      };
     });
     const expenseByCategory = monthlyExpenses.reduce<Record<string, number>>(
       (totals, expense) => {
@@ -387,25 +492,30 @@ export default function DashboardPage() {
         {
           name: "Pending",
           value: nonCancelledOrders.filter(
-            (order) =>
-              order.status === "NEW" || order.status === "CONFIRMED",
+            (order) => order.status === "NEW" || order.status === "CONFIRMED",
           ).length,
           color: "#f59e0b",
         },
         {
           name: "Processing",
-          value: nonCancelledOrders.filter((order) => isProcessing(order.status))
-            .length,
+          value: nonCancelledOrders.filter((order) =>
+            isProcessing(order.status),
+          ).length,
           color: "#6366f1",
         },
         {
           name: "Completed",
-          value: data.orders.filter((order) => isCompleted(order.status)).length,
+          value: data.orders.filter((order) => isCompleted(order.status))
+            .length,
           color: "#10b981",
         },
       ],
       stockOverview: [
-        { name: "Available", value: inventoryTotals.available, color: "#10b981" },
+        {
+          name: "Available",
+          value: inventoryTotals.available,
+          color: "#10b981",
+        },
         { name: "Reserved", value: inventoryTotals.reserved, color: "#f59e0b" },
         { name: "Sold", value: sold, color: "#6366f1" },
       ],
@@ -430,48 +540,56 @@ export default function DashboardPage() {
           value: report.totalOrders.toLocaleString("en-IN"),
           icon: ShoppingBag,
           tone: "text-indigo-600 bg-indigo-50",
+          bar: "bg-indigo-500",
         },
         {
           label: "Pending Orders",
           value: report.pendingOrders.toLocaleString("en-IN"),
           icon: Clock3,
           tone: "text-amber-600 bg-amber-50",
+          bar: "bg-amber-500",
         },
         {
           label: "Completed Orders",
           value: report.completedOrders.toLocaleString("en-IN"),
           icon: CheckCircle2,
           tone: "text-emerald-600 bg-emerald-50",
+          bar: "bg-emerald-500",
         },
         {
           label: "Dresses in Stock",
           value: report.totalStock.toLocaleString("en-IN"),
           icon: Package,
           tone: "text-sky-600 bg-sky-50",
+          bar: "bg-sky-500",
         },
         {
           label: "Payments Received",
           value: money(report.totalPayments),
           icon: Wallet,
           tone: "text-violet-600 bg-violet-50",
+          bar: "bg-violet-500",
         },
         {
           label: "Pending Payments",
           value: money(report.pendingPaymentTotal),
           icon: AlertTriangle,
           tone: "text-rose-600 bg-rose-50",
+          bar: "bg-rose-500",
         },
         {
           label: "Monthly Revenue",
           value: money(report.revenue),
           icon: ArrowUpRight,
           tone: "text-emerald-600 bg-emerald-50",
+          bar: "bg-emerald-500",
         },
         {
           label: "Monthly Expenses",
           value: money(report.expensesTotal),
           icon: Receipt,
           tone: "text-orange-600 bg-orange-50",
+          bar: "bg-orange-500",
         },
         {
           label: "Monthly Profit",
@@ -481,137 +599,180 @@ export default function DashboardPage() {
             report.profit >= 0
               ? "text-emerald-600 bg-emerald-50"
               : "text-rose-600 bg-rose-50",
+          bar: report.profit >= 0 ? "bg-emerald-500" : "bg-rose-500",
         },
       ]
     : [];
 
   return (
     <AppShell>
-      <div className="mb-7 flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <p className="text-sm text-slate-500">Overview</p>
-          <h1 className="mt-1 text-3xl font-bold text-slate-900">Dashboard</h1>
-          <p className="mt-2 text-slate-500">
-            Your manufacturing business at a glance.
-          </p>
-        </div>
-        <p className="text-sm text-slate-500">
+      <PageHeader
+        eyebrow="Overview · Command Center"
+        title="Dashboard"
+        description="Your apparel manufacturing orders, stock, and cashflow at a glance."
+      >
+        <div className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-medium text-slate-700 shadow-sm">
+          <span className="h-2 w-2 rounded-full bg-emerald-500" />
           {new Date().toLocaleDateString("en-IN", {
             month: "long",
             year: "numeric",
           })}
-        </p>
-      </div>
+        </div>
+      </PageHeader>
 
       {error ? (
-        <div className="mb-5 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
-          Could not load dashboard data: {error}. Please log in and check that
-          the backend is running.
+        <div
+          role="alert"
+          className="mb-6 flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900"
+        >
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+          <div>
+            <p className="font-semibold">Could not load dashboard data</p>
+            <p className="mt-0.5 text-amber-800">
+              {error}. Please log in and verify that the backend API is running.
+            </p>
+          </div>
         </div>
       ) : !report ? (
-        <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center text-slate-500">
-          Loading dashboard…
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          {Array.from({ length: 9 }).map((_, idx) => (
+            <div
+              key={idx}
+              className="h-28 animate-pulse rounded-2xl border border-slate-200 bg-white p-5"
+            />
+          ))}
         </div>
       ) : (
         <>
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-3">
-            {cards.map(({ label, value, icon: Icon, tone }) => (
+          {/* KPI Grid */}
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            {cards.map(({ label, value, icon: Icon, tone, bar }) => (
               <div
                 key={label}
-                className="rounded-2xl border border-slate-200 bg-white p-5"
+                className="group relative overflow-hidden rounded-2xl border border-slate-200/90 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-slate-300"
               >
+                <span
+                  aria-hidden="true"
+                  className={`absolute inset-x-0 top-0 h-1 ${bar} opacity-80`}
+                />
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-sm text-slate-500">{label}</span>
+                  <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                    {label}
+                  </span>
                   <span className={`rounded-xl p-2 ${tone}`}>
-                    <Icon size={18} />
+                    <Icon size={17} />
                   </span>
                 </div>
-                <p className="mt-4 truncate text-2xl font-bold text-slate-900">
+                <p className="mt-4 truncate text-2xl font-bold tracking-tight text-slate-900">
                   {value}
                 </p>
               </div>
             ))}
           </div>
 
+          {/* Analytics Charts */}
           <div className="mt-6 grid gap-5 xl:grid-cols-2">
-            <Panel title="Monthly Sales" subtitle="Order value by order date · last 6 months">
+            <Panel
+              title="Monthly Sales"
+              subtitle="Order value by order date · last 6 months"
+              badge="Sales"
+            >
               <div className="h-72 p-4">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={report.monthlySales}>
-                    <CartesianGrid stroke="#e2e8f0" vertical={false} />
-                    <XAxis dataKey="month" axisLine={false} tickLine={false} />
+                    <CartesianGrid
+                      stroke="#e2e8f0"
+                      strokeDasharray="3 3"
+                      vertical={false}
+                    />
+                    <XAxis
+                      dataKey="month"
+                      axisLine={false}
+                      tickLine={false}
+                      tick={{ fill: "#64748b", fontSize: 12 }}
+                    />
                     <YAxis
                       axisLine={false}
                       tickLine={false}
-                      tickFormatter={(value: number) => `${Math.round(value / 1000)}k`}
+                      tick={{ fill: "#64748b", fontSize: 12 }}
+                      tickFormatter={(value: number) =>
+                        `₹${Math.round(value / 1000)}k`
+                      }
                     />
-                    <Tooltip formatter={(value) => money(Number(value))} />
+                    <Tooltip
+                      formatter={(value) => money(Number(value))}
+                      contentStyle={{
+                        borderRadius: "12px",
+                        borderColor: "#e2e8f0",
+                        fontSize: "12px",
+                      }}
+                    />
                     <Bar
                       dataKey="sales"
                       name="Sales"
                       fill="#6366f1"
-                      radius={[6, 6, 0, 0]}
+                      radius={[8, 8, 0, 0]}
                     />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
             </Panel>
 
-            <Panel title="Monthly Expenses" subtitle="Expense breakdown by category · current month">
+            <Panel
+              title="Monthly Expenses"
+              subtitle="Expense breakdown by category · current month"
+              badge="INR"
+            >
               {report.expenseChart.length ? (
-                <div className="flex h-72 items-center">
-                  <div className="h-full min-w-0 flex-1 p-3">
+                <div className="flex h-72 flex-col items-center sm:flex-row">
+                  <div className="h-52 min-w-0 flex-1 p-3 sm:h-full">
                     <ResponsiveContainer width="100%" height="100%">
                       <PieChart>
                         <Pie
                           data={report.expenseChart}
                           dataKey="value"
                           nameKey="name"
-                          innerRadius={55}
-                          outerRadius={95}
+                          innerRadius={54}
+                          outerRadius={90}
                           paddingAngle={3}
                         >
                           {report.expenseChart.map((entry, index) => (
                             <Cell
                               key={entry.name}
-                              fill={
-                                [
-                                  "#6366f1",
-                                  "#10b981",
-                                  "#f59e0b",
-                                  "#ec4899",
-                                  "#0ea5e9",
-                                  "#8b5cf6",
-                                ][index % 6]
-                              }
+                              fill={PIE_COLORS[index % PIE_COLORS.length]}
+                              stroke="none"
                             />
                           ))}
                         </Pie>
-                        <Tooltip formatter={(value) => money(Number(value))} />
+                        <Tooltip
+                          formatter={(value) => money(Number(value))}
+                          contentStyle={{
+                            borderRadius: "12px",
+                            borderColor: "#e2e8f0",
+                            fontSize: "12px",
+                          }}
+                        />
                       </PieChart>
                     </ResponsiveContainer>
                   </div>
-                  <div className="max-h-60 w-40 space-y-3 overflow-y-auto pr-4 text-xs">
+                  <div className="max-h-60 w-full space-y-2 overflow-y-auto px-4 pb-4 text-xs sm:w-44 sm:pb-0 sm:pr-5">
                     {report.expenseChart.map((entry, index) => (
-                      <div key={entry.name} className="flex items-start gap-2">
-                        <span
-                          className="mt-0.5 h-2.5 w-2.5 shrink-0 rounded-full"
-                          style={{
-                            backgroundColor: [
-                              "#6366f1",
-                              "#10b981",
-                              "#f59e0b",
-                              "#ec4899",
-                              "#0ea5e9",
-                              "#8b5cf6",
-                            ][index % 6],
-                          }}
-                        />
-                        <span className="min-w-0 text-slate-600">
-                          {entry.name}
-                          <span className="mt-0.5 block font-medium text-slate-900">
-                            {money(entry.value)}
-                          </span>
+                      <div
+                        key={entry.name}
+                        className="flex items-center justify-between gap-2 rounded-xl border border-slate-100 bg-slate-50/70 px-3 py-2"
+                      >
+                        <span className="flex min-w-0 items-center gap-2 text-slate-600">
+                          <span
+                            className="h-2.5 w-2.5 shrink-0 rounded-full"
+                            style={{
+                              backgroundColor:
+                                PIE_COLORS[index % PIE_COLORS.length],
+                            }}
+                          />
+                          <span className="truncate">{entry.name}</span>
+                        </span>
+                        <span className="shrink-0 font-semibold text-slate-900">
+                          {money(entry.value)}
                         </span>
                       </div>
                     ))}
@@ -625,70 +786,58 @@ export default function DashboardPage() {
             </Panel>
 
             <Panel title="Order Status" subtitle="Current order workload">
-              <div className="h-72 p-4">
-                <ResponsiveContainer width="100%" height="100%">
-                  <PieChart>
-                    <Pie
-                      data={report.orderStatus}
-                      dataKey="value"
-                      nameKey="name"
-                      innerRadius={55}
-                      outerRadius={95}
-                      paddingAngle={4}
-                      label={({ name, value }) => `${name}: ${value}`}
-                    >
-                      {report.orderStatus.map((entry) => (
-                        <Cell key={entry.name} fill={entry.color} />
-                      ))}
-                    </Pie>
-                    <Tooltip />
-                  </PieChart>
-                </ResponsiveContainer>
-              </div>
+              <DonutWithLegend items={report.orderStatus} />
             </Panel>
 
-            <Panel title="Stock Overview" subtitle="Available, reserved and delivered quantities">
-              <div className="h-72 p-4">
-                <ResponsiveContainer width="100%" height="100%">
-                  <PieChart>
-                    <Pie
-                      data={report.stockOverview}
-                      dataKey="value"
-                      nameKey="name"
-                      innerRadius={55}
-                      outerRadius={95}
-                      paddingAngle={4}
-                      label={({ name, value }) => `${name}: ${value}`}
-                    >
-                      {report.stockOverview.map((entry) => (
-                        <Cell key={entry.name} fill={entry.color} />
-                      ))}
-                    </Pie>
-                    <Tooltip />
-                  </PieChart>
-                </ResponsiveContainer>
-              </div>
+            <Panel
+              title="Stock Overview"
+              subtitle="Available, reserved and delivered quantities"
+            >
+              <DonutWithLegend items={report.stockOverview} />
             </Panel>
 
             <div className="xl:col-span-2">
-              <Panel title="Monthly Profit & Loss" subtitle="Cash received minus recorded expenses · last 6 months">
+              <Panel
+                title="Monthly Profit & Loss"
+                subtitle="Cash received minus recorded expenses · last 6 months"
+                badge="Cashflow"
+              >
                 <div className="h-72 p-4">
                   <ResponsiveContainer width="100%" height="100%">
                     <LineChart data={report.profitLoss}>
-                      <CartesianGrid stroke="#e2e8f0" vertical={false} />
-                      <XAxis dataKey="month" axisLine={false} tickLine={false} />
+                      <CartesianGrid
+                        stroke="#e2e8f0"
+                        strokeDasharray="3 3"
+                        vertical={false}
+                      />
+                      <XAxis
+                        dataKey="month"
+                        axisLine={false}
+                        tickLine={false}
+                        tick={{ fill: "#64748b", fontSize: 12 }}
+                      />
                       <YAxis
                         axisLine={false}
                         tickLine={false}
-                        tickFormatter={(value: number) => `${Math.round(value / 1000)}k`}
+                        tick={{ fill: "#64748b", fontSize: 12 }}
+                        tickFormatter={(value: number) =>
+                          `₹${Math.round(value / 1000)}k`
+                        }
                       />
-                      <Tooltip formatter={(value) => money(Number(value))} />
+                      <Tooltip
+                        formatter={(value) => money(Number(value))}
+                        contentStyle={{
+                          borderRadius: "12px",
+                          borderColor: "#e2e8f0",
+                          fontSize: "12px",
+                        }}
+                      />
                       <Line
                         type="monotone"
                         dataKey="revenue"
                         name="Revenue"
                         stroke="#10b981"
-                        strokeWidth={2}
+                        strokeWidth={2.25}
                         dot={false}
                       />
                       <Line
@@ -696,7 +845,7 @@ export default function DashboardPage() {
                         dataKey="expenses"
                         name="Expenses"
                         stroke="#f59e0b"
-                        strokeWidth={2}
+                        strokeWidth={2.25}
                         dot={false}
                       />
                       <Line
@@ -704,8 +853,8 @@ export default function DashboardPage() {
                         dataKey="profit"
                         name="Profit"
                         stroke="#6366f1"
-                        strokeWidth={2.5}
-                        dot={{ r: 3 }}
+                        strokeWidth={2.75}
+                        dot={{ r: 3.5 }}
                       />
                     </LineChart>
                   </ResponsiveContainer>
@@ -714,28 +863,43 @@ export default function DashboardPage() {
             </div>
           </div>
 
+          {/* Operational Tables */}
           <div className="mt-6 grid gap-5 xl:grid-cols-2">
-            <Panel title="Recent Orders">
+            <Panel
+              title="Recent Orders"
+              badge={`${report.recentOrders.length}`}
+            >
               <DataTable
                 headers={["Order", "Customer", "Date", "Status", "Total"]}
                 rows={report.recentOrders.map((order) => [
-                  <span key="order" className="font-medium text-slate-900">
+                  <span
+                    key="order"
+                    className="font-mono text-xs font-semibold text-slate-900"
+                  >
                     {order.orderNumber}
                   </span>,
                   order.customer?.name ?? "Customer",
                   formatDate(order.orderDate),
                   <StatusBadge key="status" status={order.status} />,
-                  money(amount(order.totalAmount)),
+                  <span key="total" className="font-semibold text-slate-900">
+                    {money(amount(order.totalAmount))}
+                  </span>,
                 ])}
                 emptyText="No orders recorded yet."
               />
             </Panel>
 
-            <Panel title="Upcoming Deliveries">
+            <Panel
+              title="Upcoming Deliveries"
+              badge={`${report.upcomingDeliveries.length}`}
+            >
               <DataTable
                 headers={["Order", "Customer", "Due date", "Status"]}
                 rows={report.upcomingDeliveries.map((order) => [
-                  <span key="order" className="font-medium text-slate-900">
+                  <span
+                    key="order"
+                    className="font-mono text-xs font-semibold text-slate-900"
+                  >
                     {order.orderNumber}
                   </span>,
                   order.customer?.name ?? "Customer",
@@ -746,16 +910,25 @@ export default function DashboardPage() {
               />
             </Panel>
 
-            <Panel title="Pending Payments">
+            <Panel
+              title="Pending Payments"
+              badge={money(report.pendingPaymentTotal)}
+            >
               <DataTable
                 headers={["Order", "Customer", "Order total", "Due"]}
                 rows={report.pendingPayments.map(({ order, outstanding }) => [
-                  <span key="order" className="font-medium text-slate-900">
+                  <span
+                    key="order"
+                    className="font-mono text-xs font-semibold text-slate-900"
+                  >
                     {order.orderNumber}
                   </span>,
                   order.customer?.name ?? "Customer",
                   money(amount(order.totalAmount)),
-                  <span key="due" className="font-semibold text-rose-600">
+                  <span
+                    key="due"
+                    className="inline-flex rounded-full bg-rose-50 px-2.5 py-0.5 text-xs font-semibold text-rose-700 ring-1 ring-inset ring-rose-600/20"
+                  >
                     {money(outstanding)}
                   </span>,
                 ])}
@@ -763,15 +936,23 @@ export default function DashboardPage() {
               />
             </Panel>
 
-            <Panel title="Low Stock Dresses">
+            <Panel
+              title="Low Stock Dresses"
+              badge={`${report.lowStock.length}`}
+            >
               <DataTable
                 headers={["Dress", "Code", "Available", "Minimum"]}
                 rows={report.lowStock.map((item) => [
                   <span key="name" className="font-medium text-slate-900">
                     {item.dress.name}
                   </span>,
-                  item.dress.dressCode,
-                  <span key="available" className="font-semibold text-amber-700">
+                  <span key="code" className="font-mono text-xs text-slate-500">
+                    {item.dress.dressCode}
+                  </span>,
+                  <span
+                    key="available"
+                    className="inline-flex rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/20"
+                  >
                     {item.availableQuantity}
                   </span>,
                   item.minimumQuantity,
@@ -781,25 +962,41 @@ export default function DashboardPage() {
             </Panel>
 
             <div className="xl:col-span-2">
-              <Panel title="Recent Expenses">
+              <Panel
+                title="Recent Expenses"
+                badge={`${report.recentExpenses.length}`}
+              >
                 <DataTable
                   headers={["Category", "Description", "Date", "Amount"]}
                   rows={report.recentExpenses.map((expense, index) => [
-                    <span key={`category-${index}`} className="font-medium text-slate-900">
+                    <span
+                      key={`category-${index}`}
+                      className="font-medium text-slate-900"
+                    >
                       {expense.category}
                     </span>,
                     expense.description || "—",
                     formatDate(expense.expenseDate),
-                    money(amount(expense.amount)),
+                    <span
+                      key={`amount-${index}`}
+                      className="font-semibold text-slate-900"
+                    >
+                      {money(amount(expense.amount))}
+                    </span>,
                   ])}
                   emptyText="No expenses recorded yet."
                 />
               </Panel>
             </div>
           </div>
-          <p className="mt-4 text-xs text-slate-500">
-            Monthly revenue and profit use payments received less recorded expenses. Dress catalogue:{" "}
-            {report.dressCount} styles.
+
+          <p className="mt-5 text-xs text-slate-500">
+            Monthly revenue and profit use payments received less recorded
+            expenses. Dress catalogue:{" "}
+            <span className="font-medium text-slate-700">
+              {report.dressCount} styles
+            </span>
+            .
           </p>
         </>
       )}

@@ -1,6 +1,18 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  AlertTriangle,
+  Boxes,
+  Calendar,
+  Download,
+  FileSpreadsheet,
+  FileText,
+  TrendingDown,
+  TrendingUp,
+  Users,
+  Wallet,
+} from "lucide-react";
 import {
   Bar,
   BarChart,
@@ -84,15 +96,19 @@ const today = () => {
   const date = new Date();
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
 };
+
 const number = (value: string | number | null | undefined) =>
   Number(value ?? 0) || 0;
+
 const currency = new Intl.NumberFormat("en-IN", {
   style: "currency",
   currency: "INR",
   maximumFractionDigits: 2,
 });
+
 const pdfMoney = (value: number) =>
   `INR ${value.toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
+
 const money = (value: number) => currency.format(value);
 const paymentMethod = (value: string) => value.replaceAll("_", " ");
 
@@ -145,16 +161,39 @@ function ReportCard({
   label,
   value,
   note,
+  icon: Icon,
+  tone,
+  bar,
+  valueTone = "text-slate-900",
 }: {
   label: string;
   value: string;
   note?: string;
+  icon: typeof Wallet;
+  tone: string;
+  bar: string;
+  valueTone?: string;
 }) {
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-5">
-      <p className="text-sm text-slate-500">{label}</p>
-      <p className="mt-2 text-2xl font-bold text-slate-900">{value}</p>
-      {note && <p className="mt-1 text-xs text-slate-500">{note}</p>}
+    <div className="relative overflow-hidden rounded-2xl border border-slate-200/90 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-slate-300">
+      <span
+        aria-hidden="true"
+        className={`absolute inset-x-0 top-0 h-1 ${bar} opacity-80`}
+      />
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+          {label}
+        </span>
+        <span className={`rounded-xl p-2 ${tone}`}>
+          <Icon size={16} />
+        </span>
+      </div>
+      <p
+        className={`mt-3 truncate text-2xl font-bold tracking-tight ${valueTone}`}
+      >
+        {value}
+      </p>
+      {note && <p className="mt-1 truncate text-xs text-slate-500">{note}</p>}
     </div>
   );
 }
@@ -165,6 +204,20 @@ export default function ReportsPage() {
   const [loading, setLoading] = useState(true);
   const [exporting, setExporting] = useState<"pdf" | "excel" | null>(null);
   const [error, setError] = useState("");
+  const [toast, setToast] = useState<string | null>(null);
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const showToast = useCallback((message: string) => {
+    setToast(message);
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = setTimeout(() => setToast(null), 3200);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    };
+  }, []);
 
   const loadReports = useCallback(async () => {
     setError("");
@@ -304,8 +357,14 @@ export default function ReportsPage() {
         { Metric: "Annualized salary total", Value: report.annualSalary },
         { Metric: "Yearly sales", Value: report.yearSales },
         { Metric: "Yearly expenses", Value: report.yearExpenses },
-        { Metric: "Yearly profit / loss", Value: report.yearSales - report.yearExpenses },
-        { Metric: "Yearly payments received", Value: report.yearPaymentsReceived },
+        {
+          Metric: "Yearly profit / loss",
+          Value: report.yearSales - report.yearExpenses,
+        },
+        {
+          Metric: "Yearly payments received",
+          Value: report.yearPaymentsReceived,
+        },
         { Metric: "Yearly payments given", Value: report.yearPaymentsGiven },
       ];
       const sheets: {
@@ -341,7 +400,14 @@ export default function ReportsPage() {
         },
         {
           name: "Expenses",
-          columns: ["Date", "Title", "Category", "Amount", "Paid To", "Payment Method"],
+          columns: [
+            "Date",
+            "Title",
+            "Category",
+            "Amount",
+            "Paid To",
+            "Payment Method",
+          ],
           rows: report.expenseRows.map((expense) => ({
             Date: expense.expenseDate,
             Title: expense.title || expense.description || "Expense",
@@ -353,7 +419,14 @@ export default function ReportsPage() {
         },
         {
           name: "Stock",
-          columns: ["Dress Code", "Dress Name", "Available", "Reserved", "Purchase Cost", "Selling Price"],
+          columns: [
+            "Dress Code",
+            "Dress Name",
+            "Available",
+            "Reserved",
+            "Purchase Cost",
+            "Selling Price",
+          ],
           rows: data.inventory.stock.map((dress) => ({
             "Dress Code": dress.dressCode,
             "Dress Name": dress.name,
@@ -365,7 +438,13 @@ export default function ReportsPage() {
         },
         {
           name: "Employee Salaries",
-          columns: ["Employee Code", "Name", "Job Title", "Monthly Salary", "Annual Salary"],
+          columns: [
+            "Employee Code",
+            "Name",
+            "Job Title",
+            "Monthly Salary",
+            "Annual Salary",
+          ],
           rows: data.employees.map((employee) => ({
             "Employee Code": employee.employeeCode,
             Name: employee.name,
@@ -376,7 +455,16 @@ export default function ReportsPage() {
         },
         {
           name: "Payments",
-          columns: ["Transaction ID", "Party Name", "Type", "Amount", "Date", "Method", "Reference", "Notes"],
+          columns: [
+            "Transaction ID",
+            "Party Name",
+            "Type",
+            "Amount",
+            "Date",
+            "Method",
+            "Reference",
+            "Notes",
+          ],
           rows: report.paymentsInMonth.map((payment) => ({
             "Transaction ID": payment.transactionId,
             "Party Name": payment.partyName,
@@ -390,7 +478,16 @@ export default function ReportsPage() {
         },
         {
           name: "Yearly Payments",
-          columns: ["Transaction ID", "Party Name", "Type", "Amount", "Date", "Method", "Reference", "Notes"],
+          columns: [
+            "Transaction ID",
+            "Party Name",
+            "Type",
+            "Amount",
+            "Date",
+            "Method",
+            "Reference",
+            "Notes",
+          ],
           rows: report.paymentsInYear.map((payment) => ({
             "Transaction ID": payment.transactionId,
             "Party Name": payment.partyName,
@@ -412,9 +509,12 @@ export default function ReportsPage() {
       download.download = `dress-erp-report-${selectedMonth}.xml`;
       download.click();
       window.setTimeout(() => URL.revokeObjectURL(url), 0);
+      showToast(`Exported Excel report for ${selectedMonth}.`);
     } catch (cause) {
       setError(
-        cause instanceof Error ? cause.message : "Unable to export Excel report",
+        cause instanceof Error
+          ? cause.message
+          : "Unable to export Excel report",
       );
     } finally {
       setExporting(null);
@@ -534,6 +634,7 @@ export default function ReportsPage() {
       );
 
       pdf.save(`dress-erp-report-${selectedMonth}.pdf`);
+      showToast(`Exported PDF report for ${selectedMonth}.`);
     } catch (cause) {
       setError(
         cause instanceof Error ? cause.message : "Unable to export PDF report",
@@ -544,106 +645,209 @@ export default function ReportsPage() {
   }
 
   const inputClass =
-    "rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm";
+    "rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-sm font-medium text-slate-900 transition focus:bg-white focus:border-slate-900 focus:outline-none";
+
+  const yearlyProfitLoss = report ? report.yearSales - report.yearExpenses : 0;
 
   return (
     <AppShell>
+      {/* Floating Toast */}
+      {toast && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed top-5 right-5 z-50 flex items-center gap-3 rounded-xl border border-emerald-200 bg-white px-4 py-3 text-sm font-medium text-emerald-950 shadow-lg shadow-slate-900/10"
+        >
+          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-xs font-bold text-emerald-700">
+            ✓
+          </span>
+          <span>{toast}</span>
+        </div>
+      )}
+
+      {/* Header */}
       <header className="mb-7 flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-sm text-slate-500">ERP module</p>
-          <h1 className="mt-1 text-3xl font-bold">Reports</h1>
-          <p className="mt-2 text-slate-500">
-            Monthly and yearly sales, expense, profit/loss, stock, salary and payment reports.
+          <p className="text-xs font-semibold uppercase tracking-wider text-indigo-600">
+            Analytics · Statements &amp; Exports
+          </p>
+          <h1 className="mt-1 text-3xl font-bold tracking-tight text-slate-900">
+            Reports
+          </h1>
+          <p className="mt-1.5 text-sm text-slate-500">
+            Monthly and yearly sales, expense, profit/loss, stock, salary, and
+            payment reports.
           </p>
         </div>
-        <div className="flex flex-wrap items-end gap-2">
-          <label className="text-sm font-medium text-slate-700">
-            Report Month
+
+        <div className="flex flex-wrap items-center gap-2.5">
+          <label className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold uppercase tracking-wider text-slate-600 shadow-sm">
+            <Calendar size={14} className="text-indigo-600" />
+            Month
             <input
               type="month"
               value={selectedMonth}
               onChange={(event) =>
                 setSelectedMonth(event.target.value || today())
               }
-              className={`ml-2 ${inputClass}`}
+              className={inputClass}
             />
           </label>
           <button
             type="button"
             disabled={!report || exporting !== null}
             onClick={() => void exportPdf()}
-            className="rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+            className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 disabled:opacity-50"
           >
+            {exporting === "pdf" ? (
+              <Download size={15} className="animate-bounce" />
+            ) : (
+              <FileText size={15} className="text-rose-600" />
+            )}
             {exporting === "pdf" ? "Preparing PDF..." : "Export PDF"}
           </button>
           <button
             type="button"
             disabled={!report || exporting !== null}
             onClick={() => void exportExcel()}
-            className="rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50"
+            className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800 active:scale-[0.99] disabled:opacity-50"
           >
+            {exporting === "excel" ? (
+              <Download size={15} className="animate-bounce" />
+            ) : (
+              <FileSpreadsheet size={15} />
+            )}
             {exporting === "excel" ? "Preparing Excel..." : "Export Excel"}
           </button>
         </div>
       </header>
 
       {error && (
-        <p role="alert" className="mb-5 rounded-xl bg-rose-50 p-4 text-sm text-rose-700">
-          {error}
-        </p>
+        <div
+          role="alert"
+          className="mb-6 flex items-start gap-3 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700"
+        >
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+          <span>{error}</span>
+        </div>
       )}
 
       {loading ? (
-        <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-500">
-          Loading reports...
+        <div className="space-y-4">
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+            {[0, 1, 2, 3, 4].map((row) => (
+              <div
+                key={row}
+                className="h-28 animate-pulse rounded-2xl border border-slate-200 bg-white"
+              />
+            ))}
+          </div>
+          <div className="h-80 animate-pulse rounded-2xl border border-slate-200 bg-white" />
         </div>
       ) : data && report ? (
         <>
-          <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+          {/* Monthly KPIs */}
+          <div className="mb-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
             <ReportCard
               label="Monthly Sales"
               value={money(report.sales)}
               note="Delivered orders"
+              icon={TrendingUp}
+              tone="text-indigo-700 bg-indigo-50"
+              bar="bg-indigo-500"
             />
-            <ReportCard label="Monthly Expenses" value={money(report.expenses)} />
+            <ReportCard
+              label="Monthly Expenses"
+              value={money(report.expenses)}
+              note="Recorded outflows"
+              icon={Wallet}
+              tone="text-amber-700 bg-amber-50"
+              bar="bg-amber-500"
+            />
             <ReportCard
               label="Profit / Loss"
               value={money(report.profitLoss)}
               note="Sales less expenses"
+              icon={report.profitLoss >= 0 ? TrendingUp : TrendingDown}
+              tone={
+                report.profitLoss >= 0
+                  ? "text-emerald-700 bg-emerald-50"
+                  : "text-rose-700 bg-rose-50"
+              }
+              bar={report.profitLoss >= 0 ? "bg-emerald-500" : "bg-rose-500"}
+              valueTone={
+                report.profitLoss >= 0 ? "text-emerald-700" : "text-rose-700"
+              }
             />
             <ReportCard
-              label="Available / Reserved Stock"
+              label="Available / Reserved"
               value={`${report.availableStock} / ${report.reservedStock}`}
-              note={`Available stock value ${money(report.availableStockValue)}`}
+              note={`Value ${money(report.availableStockValue)}`}
+              icon={Boxes}
+              tone="text-sky-700 bg-sky-50"
+              bar="bg-sky-500"
             />
             <ReportCard
-              label="Monthly Employee Salary"
+              label="Monthly Payroll"
               value={money(report.monthlySalary)}
               note={`Annualized ${money(report.annualSalary)}`}
+              icon={Users}
+              tone="text-violet-700 bg-violet-50"
+              bar="bg-violet-500"
             />
           </div>
 
-          <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <ReportCard label={`${report.year} Sales`} value={money(report.yearSales)} />
+          {/* Yearly KPIs */}
+          <div className="mb-7 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <ReportCard
+              label={`${report.year} Sales`}
+              value={money(report.yearSales)}
+              note="Full-year delivered orders"
+              icon={TrendingUp}
+              tone="text-indigo-700 bg-indigo-50"
+              bar="bg-indigo-500"
+            />
             <ReportCard
               label={`${report.year} Expenses`}
               value={money(report.yearExpenses)}
+              note="Full-year recorded spend"
+              icon={Wallet}
+              tone="text-amber-700 bg-amber-50"
+              bar="bg-amber-500"
             />
             <ReportCard
               label={`${report.year} Profit / Loss`}
-              value={money(report.yearSales - report.yearExpenses)}
+              value={money(yearlyProfitLoss)}
+              note="Annual net margin"
+              icon={yearlyProfitLoss >= 0 ? TrendingUp : TrendingDown}
+              tone={
+                yearlyProfitLoss >= 0
+                  ? "text-emerald-700 bg-emerald-50"
+                  : "text-rose-700 bg-rose-50"
+              }
+              bar={yearlyProfitLoss >= 0 ? "bg-emerald-500" : "bg-rose-500"}
+              valueTone={
+                yearlyProfitLoss >= 0 ? "text-emerald-700" : "text-rose-700"
+              }
             />
             <ReportCard
-              label={`${report.year} Payments In / Out`}
+              label={`${report.year} Cash In / Out`}
               value={`${money(report.yearPaymentsReceived)} / ${money(report.yearPaymentsGiven)}`}
+              note="Settled ledger transactions"
+              icon={Wallet}
+              tone="text-teal-700 bg-teal-50"
+              bar="bg-teal-500"
             />
           </div>
 
-          <div className="mb-6 grid gap-5 xl:grid-cols-2">
-            <section className="rounded-2xl border border-slate-200 bg-white">
-              <div className="border-b border-slate-100 px-5 py-4">
-                <h2 className="font-semibold">Monthly Sales & Expenses</h2>
-                <p className="mt-1 text-xs text-slate-500">
+          {/* Charts */}
+          <div className="mb-7 grid gap-5 xl:grid-cols-2">
+            <section className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-sm">
+              <div className="border-b border-slate-100 px-6 py-4">
+                <h2 className="text-base font-semibold text-slate-900">
+                  Monthly Sales &amp; Expenses
+                </h2>
+                <p className="mt-0.5 text-xs text-slate-500">
                   Delivered order sales compared with expenses in {report.year}
                 </p>
               </div>
@@ -665,23 +869,25 @@ export default function ReportsPage() {
                       dataKey="sales"
                       name="Sales"
                       fill="#4f46e5"
-                      radius={[4, 4, 0, 0]}
+                      radius={[5, 5, 0, 0]}
                     />
                     <Bar
                       dataKey="expenses"
                       name="Expenses"
                       fill="#f59e0b"
-                      radius={[4, 4, 0, 0]}
+                      radius={[5, 5, 0, 0]}
                     />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
             </section>
 
-            <section className="rounded-2xl border border-slate-200 bg-white">
-              <div className="border-b border-slate-100 px-5 py-4">
-                <h2 className="font-semibold">Yearly Profit / Loss Trend</h2>
-                <p className="mt-1 text-xs text-slate-500">
+            <section className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-sm">
+              <div className="border-b border-slate-100 px-6 py-4">
+                <h2 className="text-base font-semibold text-slate-900">
+                  Yearly Profit / Loss Trend
+                </h2>
+                <p className="mt-0.5 text-xs text-slate-500">
                   Monthly delivered-order sales less recorded expenses
                 </p>
               </div>
@@ -705,7 +911,7 @@ export default function ReportsPage() {
                       name="Profit / Loss"
                       stroke="#0d9488"
                       strokeWidth={2.5}
-                      dot={{ r: 3 }}
+                      dot={{ r: 3.5, fill: "#0d9488" }}
                     />
                   </LineChart>
                 </ResponsiveContainer>
@@ -713,6 +919,7 @@ export default function ReportsPage() {
             </section>
           </div>
 
+          {/* Tables */}
           <div className="mb-6 grid gap-5 xl:grid-cols-2">
             <ReportTable
               title="Monthly Sales Report"
@@ -765,7 +972,13 @@ export default function ReportsPage() {
 
           <ReportTable
             title="Stock Report"
-            headers={["Dress Code", "Dress", "Available", "Reserved", "Cost / Dress"]}
+            headers={[
+              "Dress Code",
+              "Dress",
+              "Available",
+              "Reserved",
+              "Cost / Dress",
+            ]}
             rows={data.inventory.stock.map((dress) => [
               dress.dressCode,
               dress.name,
@@ -775,8 +988,11 @@ export default function ReportsPage() {
             ])}
             emptyText="No stock records."
           />
+
           <p className="mt-4 text-xs text-slate-500">
-            Profit/loss uses delivered-order sales by delivery date (order date when no delivery date is set) minus expenses by expense date. Salary totals are based on current monthly salary records.
+            Profit/loss uses delivered-order sales by delivery date (order date
+            when no delivery date is set) minus expenses by expense date. Salary
+            totals are based on current monthly salary records.
           </p>
         </>
       ) : (
@@ -800,17 +1016,20 @@ function ReportTable({
   emptyText: string;
 }) {
   return (
-    <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
-      <div className="border-b border-slate-100 px-5 py-4">
-        <h2 className="font-semibold">{title}</h2>
+    <section className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-sm">
+      <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
+        <h2 className="text-base font-semibold text-slate-900">{title}</h2>
+        <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-700">
+          {rows.length}
+        </span>
       </div>
       {rows.length ? (
         <div className="max-h-80 overflow-auto">
           <table className="w-full min-w-[500px] text-left text-sm">
-            <thead className="sticky top-0 bg-slate-50 text-xs uppercase text-slate-500">
+            <thead className="sticky top-0 bg-slate-50/95 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
               <tr>
                 {headers.map((header) => (
-                  <th key={header} className="px-4 py-3">
+                  <th key={header} className="px-6 py-3">
                     {header}
                   </th>
                 ))}
@@ -818,9 +1037,21 @@ function ReportTable({
             </thead>
             <tbody className="divide-y divide-slate-100">
               {rows.map((row, index) => (
-                <tr key={`${title}-${index}`}>
+                <tr
+                  key={`${title}-${index}`}
+                  className="transition-colors hover:bg-slate-50/90"
+                >
                   {row.map((cell, cellIndex) => (
-                    <td key={cellIndex} className="px-4 py-3">
+                    <td
+                      key={cellIndex}
+                      className={`px-6 py-3 ${
+                        cellIndex === 0
+                          ? "font-mono text-xs font-semibold text-slate-900"
+                          : cellIndex === row.length - 1
+                            ? "font-semibold text-slate-900"
+                            : "text-slate-600"
+                      }`}
+                    >
                       {cell}
                     </td>
                   ))}

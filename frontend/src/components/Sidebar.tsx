@@ -23,7 +23,7 @@ const links = [
   ["Inventory", "/inventory", Package],
   ["Payments", "/payments", Wallet],
   ["Employees", "/employees", Users],
-  ["Collections", "/collections", Layers],
+  // ["Collections", "/collections", Layers],
   ["Expenses", "/expenses", Receipt],
   ["Party / Customers", "/customers", UserRound],
   ["Suppliers", "/suppliers", Truck],
@@ -40,7 +40,7 @@ export default function Sidebar() {
   }
 
   return (
-    <aside className="flex min-h-screen w-64 shrink-0 flex-col bg-[#172033] p-5 text-white">
+    <aside className="flex min-h-screen w-64 shrink-0 flex-col bg-gradient-to-br from-slate-950 via-slate-900 to-indigo-950 p-5 text-white">
       <div className="text-xl font-bold tracking-wide mb-9">✦ DRESS ERP</div>
       <nav className="space-y-2">
         {links.map(([label, href, Icon]) => (

@@ -1,7 +1,26 @@
 "use client";
 
-import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
+import {
+  FormEvent,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import {
+  AlertTriangle,
+  CalendarOff,
+  CheckCircle2,
+  Pencil,
+  Plus,
+  Trash2,
+  UserPlus,
+  Users,
+  Wallet,
+} from "lucide-react";
 import AppShell from "@/components/AppShell";
+import PageHeader from "@/components/PageHeader";
 import { api, apiRequest } from "@/lib/api";
 
 type EmployeeStatus = "ACTIVE" | "INACTIVE";
@@ -77,16 +96,30 @@ const today = () => {
   const date = new Date();
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 };
-const amount = (value: number | string | null | undefined) => Number(value) || 0;
+
+const amount = (value: number | string | null | undefined) =>
+  Number(value) || 0;
+
 const moneyFormat = new Intl.NumberFormat("en-IN", {
   style: "currency",
   currency: "INR",
   maximumFractionDigits: 2,
 });
+
 const money = (value: number | string | null | undefined) =>
   moneyFormat.format(amount(value));
-const dateLabel = (value?: string | null) =>
-  value ? new Date(value).toLocaleDateString("en-IN") : "—";
+
+const dateLabel = (value?: string | null) => {
+  if (!value) return "—";
+  const date = new Date(value);
+  return Number.isNaN(date.getTime())
+    ? "—"
+    : date.toLocaleDateString("en-IN", {
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+      });
+};
 
 const emptyEmployeeForm = (): EmployeeForm => ({
   name: "",
@@ -97,6 +130,7 @@ const emptyEmployeeForm = (): EmployeeForm => ({
   monthlySalary: "",
   status: "ACTIVE",
 });
+
 const emptySalaryForm = (employee?: Employee): SalaryForm => ({
   employeeId: employee?.id ?? "",
   basicSalary: employee?.monthlySalary ? String(employee.monthlySalary) : "",
@@ -106,6 +140,7 @@ const emptySalaryForm = (employee?: Employee): SalaryForm => ({
   paymentDate: today(),
   status: "PENDING",
 });
+
 const emptyLeaveForm = (employee?: Employee): LeaveForm => ({
   employeeId: employee?.id ?? "",
   leaveType: "Casual Leave",
@@ -122,7 +157,7 @@ function Field({
   children: React.ReactNode;
 }) {
   return (
-    <label className="block text-sm font-medium text-slate-700">
+    <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500">
       {label}
       {children}
     </label>
@@ -130,7 +165,44 @@ function Field({
 }
 
 const inputClass =
-  "mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100";
+  "mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50/60 px-3.5 py-2.5 text-sm font-normal text-slate-900 placeholder:text-slate-400 transition focus:bg-white focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10";
+
+function KpiCard({
+  label,
+  value,
+  hint,
+  icon: Icon,
+  tone,
+  bar,
+}: {
+  label: string;
+  value: string;
+  hint: string;
+  icon: typeof Users;
+  tone: string;
+  bar: string;
+}) {
+  return (
+    <div className="relative overflow-hidden rounded-2xl border border-slate-200/90 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-slate-300">
+      <span
+        aria-hidden="true"
+        className={`absolute inset-x-0 top-0 h-1 ${bar} opacity-80`}
+      />
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+          {label}
+        </span>
+        <span className={`rounded-xl p-2 ${tone}`}>
+          <Icon size={16} />
+        </span>
+      </div>
+      <p className="mt-3 truncate text-2xl font-bold tracking-tight text-slate-900">
+        {value}
+      </p>
+      <p className="mt-1 text-xs text-slate-500">{hint}</p>
+    </div>
+  );
+}
 
 export default function EmployeesPage() {
   const [employees, setEmployees] = useState<Employee[]>([]);
@@ -139,15 +211,28 @@ export default function EmployeesPage() {
   const [section, setSection] = useState<Section>("employees");
   const [editingId, setEditingId] = useState<string | null>(null);
   const [showEmployeeForm, setShowEmployeeForm] = useState(false);
-  const [employeeForm, setEmployeeForm] = useState<EmployeeForm>(
-    emptyEmployeeForm,
-  );
+  const [employeeForm, setEmployeeForm] =
+    useState<EmployeeForm>(emptyEmployeeForm);
   const [salaryForm, setSalaryForm] = useState<SalaryForm>(emptySalaryForm);
   const [leaveForm, setLeaveForm] = useState<LeaveForm>(emptyLeaveForm);
   const [error, setError] = useState("");
+  const [toast, setToast] = useState<string | null>(null);
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+
+  const showToast = useCallback((message: string) => {
+    setToast(message);
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = setTimeout(() => setToast(null), 3200);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    };
+  }, []);
 
   const loadData = useCallback(async () => {
     setError("");
@@ -183,11 +268,30 @@ export default function EmployeesPage() {
     void loadData();
   }, [loadData]);
 
+  const activeCount = useMemo(
+    () => employees.filter((e) => e.status === "ACTIVE").length,
+    [employees],
+  );
+  const pendingLeavesCount = useMemo(
+    () => leaves.filter((l) => l.status === "PENDING").length,
+    [leaves],
+  );
   const salaryTotal = useMemo(
     () =>
       salaries.reduce(
         (total, salary) =>
           salary.status === "PAID" ? total + amount(salary.netSalary) : total,
+        0,
+      ),
+    [salaries],
+  );
+  const salaryPendingTotal = useMemo(
+    () =>
+      salaries.reduce(
+        (total, salary) =>
+          salary.status === "PENDING"
+            ? total + amount(salary.netSalary)
+            : total,
         0,
       ),
     [salaries],
@@ -221,7 +325,8 @@ export default function EmployeesPage() {
           phone: employeeForm.phone.trim() || (editing ? null : undefined),
           address: employeeForm.address.trim() || (editing ? null : undefined),
           joiningDate: employeeForm.joiningDate || (editing ? null : undefined),
-          jobTitle: employeeForm.jobTitle.trim() || (editing ? null : undefined),
+          jobTitle:
+            employeeForm.jobTitle.trim() || (editing ? null : undefined),
           monthlySalary: employeeForm.monthlySalary
             ? Number(employeeForm.monthlySalary)
             : editing
@@ -234,8 +339,11 @@ export default function EmployeesPage() {
       setEditingId(null);
       setShowEmployeeForm(false);
       await loadData();
+      showToast(editing ? "Employee details updated." : "Employee added.");
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Unable to save employee");
+      setError(
+        cause instanceof Error ? cause.message : "Unable to save employee",
+      );
     } finally {
       setSaving(false);
     }
@@ -278,6 +386,7 @@ export default function EmployeesPage() {
         setShowEmployeeForm(false);
       }
       await loadData();
+      showToast(`${employee.name} removed.`);
     } catch (cause) {
       setError(
         cause instanceof Error ? cause.message : "Unable to delete employee",
@@ -304,8 +413,11 @@ export default function EmployeesPage() {
       });
       setSalaryForm(emptySalaryForm(employees[0]));
       await loadData();
+      showToast("Monthly salary recorded.");
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Unable to record salary");
+      setError(
+        cause instanceof Error ? cause.message : "Unable to record salary",
+      );
     } finally {
       setSaving(false);
     }
@@ -325,8 +437,11 @@ export default function EmployeesPage() {
       });
       setLeaveForm(emptyLeaveForm(employees[0]));
       await loadData();
+      showToast("Leave request recorded.");
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Unable to record leave");
+      setError(
+        cause instanceof Error ? cause.message : "Unable to record leave",
+      );
     } finally {
       setSaving(false);
     }
@@ -334,22 +449,26 @@ export default function EmployeesPage() {
 
   async function updateSalaryStatus(id: string, status: RecordStatus) {
     await updateStatus(`/employee-salaries/${id}/status`, { status });
+    showToast(`Salary marked as ${status.toLowerCase()}.`);
   }
 
   async function updateLeaveStatus(id: string, status: LeaveStatus) {
     await updateStatus(`/employee-leaves/${id}/status`, { status });
+    showToast(`Leave ${status.toLowerCase()}.`);
   }
 
-  async function updateStatus(
-    endpoint: string,
-    body: Record<string, string>,
-  ) {
+  async function updateStatus(endpoint: string, body: Record<string, string>) {
     setError("");
     try {
-      await apiRequest(endpoint, { method: "PATCH", body: JSON.stringify(body) });
+      await apiRequest(endpoint, {
+        method: "PATCH",
+        body: JSON.stringify(body),
+      });
       await loadData();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Unable to update status");
+      setError(
+        cause instanceof Error ? cause.message : "Unable to update status",
+      );
     }
   }
 
@@ -368,41 +487,111 @@ export default function EmployeesPage() {
     setLeaveForm((current) => ({ ...current, employeeId }));
   }
 
-  const tabs: { id: Section; label: string }[] = [
-    { id: "employees", label: "Employee List" },
-    { id: "salary", label: "Monthly Salary" },
-    { id: "leaves", label: "Leave Management" },
+  const tabs: { id: Section; label: string; count: number }[] = [
+    { id: "employees", label: "Employee List", count: employees.length },
+    { id: "salary", label: "Monthly Salary", count: salaries.length },
+    { id: "leaves", label: "Leave Management", count: leaves.length },
   ];
 
   return (
     <AppShell>
-      <header className="mb-7">
-        <p className="text-sm text-slate-500">ERP module</p>
-        <h1 className="mt-1 text-3xl font-bold">Employees</h1>
-        <p className="mt-2 text-slate-500">
-          Manage employee details, monthly salary payments, and leave approvals.
-        </p>
-      </header>
-
-      {error && (
-        <p className="mb-5 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700">
-          {error}
-        </p>
+      {/* Floating Toast */}
+      {toast && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed top-5 right-5 z-50 flex items-center gap-3 rounded-xl border border-emerald-200 bg-white px-4 py-3 text-sm font-medium text-emerald-950 shadow-lg shadow-slate-900/10"
+        >
+          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-xs font-bold text-emerald-700">
+            ✓
+          </span>
+          <span>{toast}</span>
+        </div>
       )}
 
-      <nav className="mb-6 flex flex-wrap gap-2" aria-label="Employee sections">
+      <PageHeader
+        eyebrow="People · Roster, Payroll & Leaves"
+        title="Employees"
+        description="Manage employee details, monthly salary payments, and leave approvals."
+      >
+        <div className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-700 shadow-sm">
+          <Users size={14} className="text-indigo-600" />
+          {employees.length} employee{employees.length === 1 ? "" : "s"}
+        </div>
+      </PageHeader>
+
+      {/* KPI Strip */}
+      <section className="mb-7 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <KpiCard
+          label="Active Staff"
+          value={String(activeCount)}
+          hint={`${employees.length} total on roster`}
+          icon={Users}
+          tone="text-indigo-700 bg-indigo-50"
+          bar="bg-indigo-500"
+        />
+        <KpiCard
+          label="Salaries Paid"
+          value={money(salaryTotal)}
+          hint={`${salaries.filter((s) => s.status === "PAID").length} settled entries`}
+          icon={CheckCircle2}
+          tone="text-emerald-700 bg-emerald-50"
+          bar="bg-emerald-500"
+        />
+        <KpiCard
+          label="Pending Payroll"
+          value={money(salaryPendingTotal)}
+          hint={`${salaries.filter((s) => s.status === "PENDING").length} awaiting payout`}
+          icon={Wallet}
+          tone="text-amber-700 bg-amber-50"
+          bar="bg-amber-500"
+        />
+        <KpiCard
+          label="Pending Leaves"
+          value={String(pendingLeavesCount)}
+          hint={`${leaves.length} total requests`}
+          icon={CalendarOff}
+          tone="text-rose-700 bg-rose-50"
+          bar="bg-rose-500"
+        />
+      </section>
+
+      {error && (
+        <div
+          role="alert"
+          className="mb-6 flex items-start gap-3 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700"
+        >
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+          <span>{error}</span>
+        </div>
+      )}
+
+      {/* Segmented Tabs */}
+      <nav
+        className="mb-6 flex flex-wrap gap-2 rounded-2xl border border-slate-200/90 bg-white p-1.5 shadow-sm"
+        aria-label="Employee sections"
+      >
         {tabs.map((tab) => (
           <button
             key={tab.id}
             type="button"
             onClick={() => setSection(tab.id)}
-            className={`rounded-xl px-4 py-2.5 text-sm font-semibold ${
+            className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-medium transition ${
               section === tab.id
-                ? "bg-brand text-white"
-                : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                ? "bg-slate-900 text-white shadow-2xs"
+                : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
             }`}
           >
             {tab.label}
+            <span
+              className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
+                section === tab.id
+                  ? "bg-white/15 text-white"
+                  : "bg-slate-100 text-slate-600"
+              }`}
+            >
+              {tab.count}
+            </span>
           </button>
         ))}
       </nav>
@@ -410,132 +599,163 @@ export default function EmployeesPage() {
       {section === "employees" && (
         <div className="space-y-6">
           {showEmployeeForm && (
-            <section className="rounded-2xl border border-slate-200 bg-white p-5">
-            <h2 className="mb-4 font-semibold">
-              {editingId ? "Edit Employee" : "Add Employee"}
-            </h2>
-            <form onSubmit={submitEmployee} className="grid gap-4 md:grid-cols-2">
-              <Field label="Employee Name">
-                <input
-                  required
-                  className={inputClass}
-                  value={employeeForm.name}
-                  onChange={(event) =>
-                    setEmployeeForm({ ...employeeForm, name: event.target.value })
-                  }
-                />
-              </Field>
-              <Field label="Contact Number">
-                <input
-                  type="tel"
-                  className={inputClass}
-                  value={employeeForm.phone}
-                  onChange={(event) =>
-                    setEmployeeForm({ ...employeeForm, phone: event.target.value })
-                  }
-                />
-              </Field>
-              <Field label="Address">
-                <input
-                  className={inputClass}
-                  value={employeeForm.address}
-                  onChange={(event) =>
-                    setEmployeeForm({
-                      ...employeeForm,
-                      address: event.target.value,
-                    })
-                  }
-                />
-              </Field>
-              <Field label="Joining Date">
-                <input
-                  type="date"
-                  className={inputClass}
-                  value={employeeForm.joiningDate}
-                  onChange={(event) =>
-                    setEmployeeForm({
-                      ...employeeForm,
-                      joiningDate: event.target.value,
-                    })
-                  }
-                />
-              </Field>
-              <Field label="Designation">
-                <input
-                  className={inputClass}
-                  value={employeeForm.jobTitle}
-                  onChange={(event) =>
-                    setEmployeeForm({
-                      ...employeeForm,
-                      jobTitle: event.target.value,
-                    })
-                  }
-                />
-              </Field>
-              <Field label="Monthly Salary">
-                <input
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  className={inputClass}
-                  value={employeeForm.monthlySalary}
-                  onChange={(event) =>
-                    setEmployeeForm({
-                      ...employeeForm,
-                      monthlySalary: event.target.value,
-                    })
-                  }
-                />
-              </Field>
-              <Field label="Employee Status">
-                <select
-                  className={inputClass}
-                  value={employeeForm.status}
-                  onChange={(event) =>
-                    setEmployeeForm({
-                      ...employeeForm,
-                      status: event.target.value as EmployeeStatus,
-                    })
-                  }
-                >
-                  <option value="ACTIVE">Active</option>
-                  <option value="INACTIVE">Inactive</option>
-                </select>
-              </Field>
-              <div className="flex items-end">
-                <button
-                  disabled={saving}
-                  className="rounded-lg bg-brand px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60"
-                >
-                  {saving
-                    ? "Saving..."
-                    : editingId
-                      ? "Save Changes"
-                      : "Add Employee"}
-                </button>
-                <button
-                  type="button"
-                  disabled={saving}
-                  onClick={() => {
-                    setEditingId(null);
-                    setEmployeeForm(emptyEmployeeForm());
-                    setShowEmployeeForm(false);
-                  }}
-                  className="ml-3 text-sm text-slate-500 hover:text-slate-800"
-                >
-                  Cancel
-                </button>
+            <section className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-sm">
+              <div className="flex items-center gap-3 border-b border-slate-100 bg-gradient-to-r from-slate-950 via-slate-900 to-indigo-950 px-6 py-4 text-white">
+                <span className="rounded-xl bg-white/10 p-2">
+                  <UserPlus size={17} />
+                </span>
+                <div>
+                  <h2 className="text-base font-semibold">
+                    {editingId ? "Edit Employee" : "Add Employee"}
+                  </h2>
+                  <p className="text-xs text-slate-300">
+                    {editingId
+                      ? "Update contact details, designation, salary, or status."
+                      : "Create a new team member record."}
+                  </p>
+                </div>
               </div>
-            </form>
+              <form
+                onSubmit={submitEmployee}
+                className="grid gap-4 p-6 md:grid-cols-2"
+              >
+                <Field label="Employee Name *">
+                  <input
+                    required
+                    placeholder="e.g. Priya Sharma"
+                    className={inputClass}
+                    value={employeeForm.name}
+                    onChange={(event) =>
+                      setEmployeeForm({
+                        ...employeeForm,
+                        name: event.target.value,
+                      })
+                    }
+                  />
+                </Field>
+                <Field label="Contact Number">
+                  <input
+                    type="tel"
+                    placeholder="e.g. 9876543210"
+                    className={inputClass}
+                    value={employeeForm.phone}
+                    onChange={(event) =>
+                      setEmployeeForm({
+                        ...employeeForm,
+                        phone: event.target.value,
+                      })
+                    }
+                  />
+                </Field>
+                <Field label="Address">
+                  <input
+                    placeholder="Street, city, PIN"
+                    className={inputClass}
+                    value={employeeForm.address}
+                    onChange={(event) =>
+                      setEmployeeForm({
+                        ...employeeForm,
+                        address: event.target.value,
+                      })
+                    }
+                  />
+                </Field>
+                <Field label="Joining Date">
+                  <input
+                    type="date"
+                    className={inputClass}
+                    value={employeeForm.joiningDate}
+                    onChange={(event) =>
+                      setEmployeeForm({
+                        ...employeeForm,
+                        joiningDate: event.target.value,
+                      })
+                    }
+                  />
+                </Field>
+                <Field label="Designation">
+                  <input
+                    placeholder="e.g. Master Cutter"
+                    className={inputClass}
+                    value={employeeForm.jobTitle}
+                    onChange={(event) =>
+                      setEmployeeForm({
+                        ...employeeForm,
+                        jobTitle: event.target.value,
+                      })
+                    }
+                  />
+                </Field>
+                <Field label="Monthly Salary">
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    className={inputClass}
+                    value={employeeForm.monthlySalary}
+                    onChange={(event) =>
+                      setEmployeeForm({
+                        ...employeeForm,
+                        monthlySalary: event.target.value,
+                      })
+                    }
+                  />
+                </Field>
+                <Field label="Employee Status">
+                  <select
+                    className={inputClass}
+                    value={employeeForm.status}
+                    onChange={(event) =>
+                      setEmployeeForm({
+                        ...employeeForm,
+                        status: event.target.value as EmployeeStatus,
+                      })
+                    }
+                  >
+                    <option value="ACTIVE">Active</option>
+                    <option value="INACTIVE">Inactive</option>
+                  </select>
+                </Field>
+                <div className="flex items-end gap-3">
+                  <button
+                    disabled={saving}
+                    className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800 disabled:opacity-60"
+                  >
+                    {saving && (
+                      <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white" />
+                    )}
+                    {saving
+                      ? "Saving..."
+                      : editingId
+                        ? "Save Changes"
+                        : "Add Employee"}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={saving}
+                    onClick={() => {
+                      setEditingId(null);
+                      setEmployeeForm(emptyEmployeeForm());
+                      setShowEmployeeForm(false);
+                    }}
+                    className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-600 hover:bg-slate-50"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </form>
             </section>
           )}
 
-          <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 p-5">
+          <section className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-sm">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-6 py-4">
               <div>
-                <h2 className="font-semibold">Employee List</h2>
-                <p className="mt-1 text-sm text-slate-500">
-                  {employees.length} employee{employees.length === 1 ? "" : "s"}
+                <h2 className="text-base font-semibold text-slate-900">
+                  Employee List
+                </h2>
+                <p className="mt-0.5 text-xs text-slate-500">
+                  {employees.length} employee
+                  {employees.length === 1 ? "" : "s"} on record
                 </p>
               </div>
               {!showEmployeeForm && (
@@ -547,62 +767,82 @@ export default function EmployeesPage() {
                     setError("");
                     setShowEmployeeForm(true);
                   }}
-                  className="rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-white hover:opacity-90"
+                  className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800"
                 >
+                  <Plus size={16} />
                   Add Employee
                 </button>
               )}
             </div>
+
             {loading ? (
-              <p className="p-6 text-sm text-slate-500">Loading employees...</p>
+              <div className="space-y-3 p-6">
+                {[0, 1, 2, 3].map((row) => (
+                  <div
+                    key={row}
+                    className="h-14 animate-pulse rounded-xl bg-slate-100"
+                  />
+                ))}
+              </div>
             ) : employees.length ? (
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[900px] text-left text-sm">
-                  <thead className="bg-slate-50 text-xs uppercase text-slate-500">
+                  <thead className="border-b border-slate-100 bg-slate-50/80 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                     <tr>
-                      <th className="px-4 py-3">Employee Name</th>
-                      <th className="px-4 py-3">Contact Number</th>
-                      <th className="px-4 py-3">Address</th>
-                      <th className="px-4 py-3">Joining Date</th>
-                      <th className="px-4 py-3">Designation</th>
-                      <th className="px-4 py-3">Monthly Salary</th>
-                      <th className="px-4 py-3">Employee Status</th>
-                      <th className="px-4 py-3">Actions</th>
+                      <th className="px-6 py-3.5">Employee Name</th>
+                      <th className="px-4 py-3.5">Contact</th>
+                      <th className="px-4 py-3.5">Address</th>
+                      <th className="px-4 py-3.5">Joining Date</th>
+                      <th className="px-4 py-3.5">Designation</th>
+                      <th className="px-4 py-3.5">Monthly Salary</th>
+                      <th className="px-4 py-3.5">Status</th>
+                      <th className="px-6 py-3.5 text-right">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
                     {employees.map((employee) => (
-                      <tr key={employee.id}>
-                        <td className="px-4 py-3 font-medium">{employee.name}</td>
-                        <td className="px-4 py-3">{employee.phone || "—"}</td>
-                        <td className="max-w-[240px] px-4 py-3">
+                      <tr
+                        key={employee.id}
+                        className="transition-colors hover:bg-slate-50/90"
+                      >
+                        <td className="px-6 py-3.5 font-semibold text-slate-900">
+                          {employee.name}
+                        </td>
+                        <td className="px-4 py-3.5 text-slate-600">
+                          {employee.phone || "—"}
+                        </td>
+                        <td className="max-w-[240px] px-4 py-3.5 text-slate-600">
                           {employee.address || "—"}
                         </td>
-                        <td className="px-4 py-3">
+                        <td className="px-4 py-3.5 text-slate-600">
                           {dateLabel(employee.joiningDate)}
                         </td>
-                        <td className="px-4 py-3">{employee.jobTitle || "—"}</td>
-                        <td className="px-4 py-3">
+                        <td className="px-4 py-3.5 text-slate-700">
+                          {employee.jobTitle || "—"}
+                        </td>
+                        <td className="px-4 py-3.5 font-medium text-slate-900">
                           {money(employee.monthlySalary)}
                         </td>
-                        <td className="px-4 py-3">
+                        <td className="px-4 py-3.5">
                           <StatusBadge status={employee.status} />
                         </td>
-                        <td className="px-4 py-3">
-                          <div className="flex items-center gap-3">
+                        <td className="px-6 py-3.5 text-right">
+                          <div className="inline-flex items-center gap-2">
                             <button
                               type="button"
                               onClick={() => editEmployee(employee)}
-                              className="rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-100 focus:outline-none focus:ring-2 focus:ring-indigo-300"
+                              className="inline-flex items-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-100 focus:outline-none focus:ring-2 focus:ring-indigo-300"
                             >
+                              <Pencil size={12} />
                               Edit
                             </button>
                             <button
                               type="button"
                               disabled={deletingId === employee.id}
                               onClick={() => void deleteEmployee(employee)}
-                              className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700 transition hover:bg-rose-100 focus:outline-none focus:ring-2 focus:ring-rose-300 disabled:cursor-not-allowed disabled:opacity-50"
+                              className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700 transition hover:bg-rose-100 focus:outline-none focus:ring-2 focus:ring-rose-300 disabled:cursor-not-allowed disabled:opacity-50"
                             >
+                              <Trash2 size={12} />
                               {deletingId === employee.id
                                 ? "Deleting..."
                                 : "Delete"}
@@ -615,8 +855,8 @@ export default function EmployeesPage() {
                 </table>
               </div>
             ) : (
-              <p className="p-8 text-center text-sm text-slate-500">
-                No employees yet. Add an employee using the form above.
+              <p className="p-10 text-center text-sm text-slate-500">
+                No employees yet. Add an employee using the button above.
               </p>
             )}
           </section>
@@ -625,16 +865,24 @@ export default function EmployeesPage() {
 
       {section === "salary" && (
         <div className="space-y-6">
-          <section className="rounded-2xl border border-slate-200 bg-white p-5">
-            <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+          <section className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-sm">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 bg-gradient-to-r from-slate-950 via-slate-900 to-indigo-950 px-6 py-4 text-white">
               <div>
-                <h2 className="font-semibold">Record Monthly Salary</h2>
-                <p className="mt-1 text-sm text-slate-500">
+                <h2 className="text-base font-semibold">
+                  Record Monthly Salary
+                </h2>
+                <p className="text-xs text-slate-300">
                   Paid salaries to date: {money(salaryTotal)}
                 </p>
               </div>
+              <span className="rounded-full bg-white/10 px-3 py-1 text-xs font-semibold">
+                Net: {money(salaryNet)}
+              </span>
             </div>
-            <form onSubmit={submitSalary} className="grid gap-4 md:grid-cols-3">
+            <form
+              onSubmit={submitSalary}
+              className="grid gap-4 p-6 md:grid-cols-3"
+            >
               <Field label="Employee Name">
                 <select
                   required
@@ -705,61 +953,73 @@ export default function EmployeesPage() {
                   <option value="PAID">Paid</option>
                 </select>
               </Field>
-              <div className="flex items-end justify-between gap-3">
-                <p className="text-sm font-semibold text-slate-700">
+              <div className="flex items-end justify-between gap-3 md:col-span-2">
+                <p className="text-sm font-semibold text-slate-900">
                   Net Salary: {money(salaryNet)}
                 </p>
                 <button
                   disabled={saving || !employees.length}
-                  className="rounded-lg bg-brand px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60"
+                  className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800 disabled:opacity-60"
                 >
+                  {saving && (
+                    <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white" />
+                  )}
                   {saving ? "Saving..." : "Save Salary"}
                 </button>
               </div>
             </form>
           </section>
 
-          <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
-            <div className="border-b border-slate-100 p-5 font-semibold">
+          <section className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-sm">
+            <div className="border-b border-slate-100 px-6 py-4 text-base font-semibold text-slate-900">
               Salary Payment History
             </div>
             {salaries.length ? (
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[900px] text-left text-sm">
-                  <thead className="bg-slate-50 text-xs uppercase text-slate-500">
+                  <thead className="border-b border-slate-100 bg-slate-50/80 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                     <tr>
-                      <th className="px-4 py-3">Employee Name</th>
-                      <th className="px-4 py-3">Basic Salary</th>
-                      <th className="px-4 py-3">Bonus</th>
-                      <th className="px-4 py-3">Advance Salary</th>
-                      <th className="px-4 py-3">Deductions</th>
-                      <th className="px-4 py-3">Net Salary</th>
-                      <th className="px-4 py-3">Payment Date</th>
-                      <th className="px-4 py-3">Payment Status</th>
+                      <th className="px-6 py-3.5">Employee</th>
+                      <th className="px-4 py-3.5">Basic</th>
+                      <th className="px-4 py-3.5">Bonus</th>
+                      <th className="px-4 py-3.5">Advance</th>
+                      <th className="px-4 py-3.5">Deductions</th>
+                      <th className="px-4 py-3.5">Net Salary</th>
+                      <th className="px-4 py-3.5">Payment Date</th>
+                      <th className="px-6 py-3.5">Status</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
                     {salaries.map((salary) => (
-                      <tr key={salary.id}>
-                        <td className="px-4 py-3 font-medium">
+                      <tr
+                        key={salary.id}
+                        className="transition-colors hover:bg-slate-50/90"
+                      >
+                        <td className="px-6 py-3.5 font-semibold text-slate-900">
                           {salary.employee.name}
                         </td>
-                        <td className="px-4 py-3">{money(salary.basicSalary)}</td>
-                        <td className="px-4 py-3">{money(salary.bonus)}</td>
-                        <td className="px-4 py-3">
+                        <td className="px-4 py-3.5 text-slate-700">
+                          {money(salary.basicSalary)}
+                        </td>
+                        <td className="px-4 py-3.5 text-emerald-700">
+                          {money(salary.bonus)}
+                        </td>
+                        <td className="px-4 py-3.5 text-slate-600">
                           {money(salary.advanceSalary)}
                         </td>
-                        <td className="px-4 py-3">{money(salary.deductions)}</td>
-                        <td className="px-4 py-3 font-semibold">
+                        <td className="px-4 py-3.5 text-rose-700">
+                          {money(salary.deductions)}
+                        </td>
+                        <td className="px-4 py-3.5 font-semibold text-slate-900">
                           {money(salary.netSalary)}
                         </td>
-                        <td className="px-4 py-3">
+                        <td className="px-4 py-3.5 text-slate-600">
                           {dateLabel(salary.paymentDate)}
                         </td>
-                        <td className="px-4 py-3">
+                        <td className="px-6 py-3.5">
                           <select
                             aria-label={`Payment status for ${salary.employee.name}`}
-                            className="rounded-lg border border-slate-300 px-2 py-1.5 text-xs"
+                            className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition focus:border-slate-900 focus:outline-none"
                             value={salary.status}
                             onChange={(event) =>
                               void updateSalaryStatus(
@@ -778,7 +1038,7 @@ export default function EmployeesPage() {
                 </table>
               </div>
             ) : (
-              <p className="p-8 text-center text-sm text-slate-500">
+              <p className="p-10 text-center text-sm text-slate-500">
                 No salary payments recorded.
               </p>
             )}
@@ -788,9 +1048,24 @@ export default function EmployeesPage() {
 
       {section === "leaves" && (
         <div className="space-y-6">
-          <section className="rounded-2xl border border-slate-200 bg-white p-5">
-            <h2 className="mb-4 font-semibold">Record Employee Leave</h2>
-            <form onSubmit={submitLeave} className="grid gap-4 md:grid-cols-3">
+          <section className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-sm">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 bg-gradient-to-r from-slate-950 via-slate-900 to-indigo-950 px-6 py-4 text-white">
+              <div>
+                <h2 className="text-base font-semibold">
+                  Record Employee Leave
+                </h2>
+                <p className="text-xs text-slate-300">
+                  Log casual, sick, or unpaid leaves for approval.
+                </p>
+              </div>
+              <span className="rounded-full bg-white/10 px-3 py-1 text-xs font-semibold">
+                {leaveDays} day{leaveDays === 1 ? "" : "s"}
+              </span>
+            </div>
+            <form
+              onSubmit={submitLeave}
+              className="grid gap-4 p-6 md:grid-cols-3"
+            >
               <Field label="Employee Name">
                 <select
                   required
@@ -811,7 +1086,10 @@ export default function EmployeesPage() {
                   className={inputClass}
                   value={leaveForm.leaveType}
                   onChange={(event) =>
-                    setLeaveForm({ ...leaveForm, leaveType: event.target.value })
+                    setLeaveForm({
+                      ...leaveForm,
+                      leaveType: event.target.value,
+                    })
                   }
                 >
                   <option>Casual Leave</option>
@@ -827,7 +1105,10 @@ export default function EmployeesPage() {
                   className={inputClass}
                   value={leaveForm.startDate}
                   onChange={(event) =>
-                    setLeaveForm({ ...leaveForm, startDate: event.target.value })
+                    setLeaveForm({
+                      ...leaveForm,
+                      startDate: event.target.value,
+                    })
                   }
                 />
               </Field>
@@ -845,6 +1126,7 @@ export default function EmployeesPage() {
               </Field>
               <Field label="Reason">
                 <input
+                  placeholder="Optional reason"
                   className={inputClass}
                   value={leaveForm.reason}
                   onChange={(event) =>
@@ -853,54 +1135,70 @@ export default function EmployeesPage() {
                 />
               </Field>
               <div className="flex items-end justify-between gap-3">
-                <p className="text-sm font-semibold text-slate-700">
+                <p className="text-sm font-semibold text-slate-900">
                   Total Leave Days: {leaveDays}
                 </p>
                 <button
                   disabled={saving || !employees.length || !leaveDays}
-                  className="rounded-lg bg-brand px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60"
+                  className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800 disabled:opacity-60"
                 >
+                  {saving && (
+                    <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white" />
+                  )}
                   {saving ? "Saving..." : "Save Leave"}
                 </button>
               </div>
             </form>
           </section>
 
-          <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
-            <div className="border-b border-slate-100 p-5 font-semibold">
+          <section className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-sm">
+            <div className="border-b border-slate-100 px-6 py-4 text-base font-semibold text-slate-900">
               Leave Requests
             </div>
             {leaves.length ? (
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[850px] text-left text-sm">
-                  <thead className="bg-slate-50 text-xs uppercase text-slate-500">
+                  <thead className="border-b border-slate-100 bg-slate-50/80 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                     <tr>
-                      <th className="px-4 py-3">Employee Name</th>
-                      <th className="px-4 py-3">Leave Type</th>
-                      <th className="px-4 py-3">Leave Start Date</th>
-                      <th className="px-4 py-3">Leave End Date</th>
-                      <th className="px-4 py-3">Total Leave Days</th>
-                      <th className="px-4 py-3">Reason</th>
-                      <th className="px-4 py-3">Approval Status</th>
+                      <th className="px-6 py-3.5">Employee</th>
+                      <th className="px-4 py-3.5">Leave Type</th>
+                      <th className="px-4 py-3.5">Start Date</th>
+                      <th className="px-4 py-3.5">End Date</th>
+                      <th className="px-4 py-3.5">Days</th>
+                      <th className="px-4 py-3.5">Reason</th>
+                      <th className="px-6 py-3.5">Approval Status</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
                     {leaves.map((leave) => (
-                      <tr key={leave.id}>
-                        <td className="px-4 py-3 font-medium">
+                      <tr
+                        key={leave.id}
+                        className="transition-colors hover:bg-slate-50/90"
+                      >
+                        <td className="px-6 py-3.5 font-semibold text-slate-900">
                           {leave.employee.name}
                         </td>
-                        <td className="px-4 py-3">{leave.leaveType}</td>
-                        <td className="px-4 py-3">{dateLabel(leave.startDate)}</td>
-                        <td className="px-4 py-3">{dateLabel(leave.endDate)}</td>
-                        <td className="px-4 py-3">{leave.totalDays}</td>
-                        <td className="max-w-[220px] px-4 py-3">
+                        <td className="px-4 py-3.5">
+                          <span className="inline-flex rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700">
+                            {leave.leaveType}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3.5 text-slate-600">
+                          {dateLabel(leave.startDate)}
+                        </td>
+                        <td className="px-4 py-3.5 text-slate-600">
+                          {dateLabel(leave.endDate)}
+                        </td>
+                        <td className="px-4 py-3.5 font-semibold text-slate-900">
+                          {leave.totalDays}
+                        </td>
+                        <td className="max-w-[220px] px-4 py-3.5 text-slate-600">
                           {leave.reason || "—"}
                         </td>
-                        <td className="px-4 py-3">
+                        <td className="px-6 py-3.5">
                           <select
                             aria-label={`Approval status for ${leave.employee.name}`}
-                            className="rounded-lg border border-slate-300 px-2 py-1.5 text-xs"
+                            className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition focus:border-slate-900 focus:outline-none"
                             value={leave.status}
                             onChange={(event) =>
                               void updateLeaveStatus(
@@ -920,7 +1218,7 @@ export default function EmployeesPage() {
                 </table>
               </div>
             ) : (
-              <p className="p-8 text-center text-sm text-slate-500">
+              <p className="p-10 text-center text-sm text-slate-500">
                 No leave requests recorded.
               </p>
             )}
@@ -958,12 +1256,13 @@ function MoneyInput({
 function StatusBadge({ status }: { status: EmployeeStatus }) {
   return (
     <span
-      className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
+      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ring-inset ${
         status === "ACTIVE"
-          ? "bg-emerald-50 text-emerald-700"
-          : "bg-slate-100 text-slate-600"
+          ? "bg-emerald-50 text-emerald-700 ring-emerald-600/20"
+          : "bg-slate-100 text-slate-600 ring-slate-600/15"
       }`}
     >
+      <span className="h-1.5 w-1.5 rounded-full bg-current opacity-75" />
       {status === "ACTIVE" ? "Active" : "Inactive"}
     </span>
   );

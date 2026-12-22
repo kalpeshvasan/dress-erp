@@ -1,7 +1,26 @@
 "use client";
 
-import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
+import {
+  FormEvent,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import {
+  AlertTriangle,
+  ArrowLeftRight,
+  Boxes,
+  CheckCircle2,
+  Clock3,
+  History,
+  ImagePlus,
+  PackagePlus,
+  ShoppingBag,
+} from "lucide-react";
 import AppShell from "@/components/AppShell";
+import PageHeader from "@/components/PageHeader";
 import { api, apiRequest } from "@/lib/api";
 
 type StockRow = {
@@ -101,11 +120,24 @@ const movementLabels: Record<string, string> = {
   ADJUSTMENT: "Stock adjustment",
 };
 
+const movementStyles: Record<string, string> = {
+  PURCHASE: "bg-emerald-50 text-emerald-700 ring-emerald-600/20",
+  OPENING: "bg-indigo-50 text-indigo-700 ring-indigo-600/20",
+  PRODUCTION: "bg-sky-50 text-sky-700 ring-sky-600/20",
+  SALE: "bg-violet-50 text-violet-700 ring-violet-600/20",
+  RESERVED: "bg-amber-50 text-amber-700 ring-amber-600/20",
+  RELEASED: "bg-slate-100 text-slate-700 ring-slate-600/15",
+  RETURN: "bg-teal-50 text-teal-700 ring-teal-600/20",
+  DAMAGE: "bg-rose-50 text-rose-700 ring-rose-600/20",
+  ADJUSTMENT: "bg-orange-50 text-orange-700 ring-orange-600/20",
+};
+
 const currency = new Intl.NumberFormat("en-IN", {
   style: "currency",
   currency: "INR",
   maximumFractionDigits: 2,
 });
+
 const money = (value: number | string | null | undefined) =>
   currency.format(Number(value) || 0);
 
@@ -124,16 +156,33 @@ function displayDate(value?: string | null) {
 function StatCard({
   label,
   value,
-  accent,
+  icon: Icon,
+  tone,
+  bar,
 }: {
   label: string;
   value: number;
-  accent: string;
+  icon: typeof Boxes;
+  tone: string;
+  bar: string;
 }) {
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-5">
-      <p className="text-sm text-slate-500">{label}</p>
-      <p className={`mt-2 text-3xl font-bold ${accent}`}>{value}</p>
+    <div className="relative overflow-hidden rounded-2xl border border-slate-200/90 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-slate-300">
+      <span
+        aria-hidden="true"
+        className={`absolute inset-x-0 top-0 h-1 ${bar} opacity-80`}
+      />
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+          {label}
+        </span>
+        <span className={`rounded-xl p-2 ${tone}`}>
+          <Icon size={16} />
+        </span>
+      </div>
+      <p className="mt-3 text-3xl font-bold tracking-tight text-slate-900">
+        {value.toLocaleString("en-IN")}
+      </p>
     </div>
   );
 }
@@ -148,6 +197,20 @@ export default function Page() {
   const [movementForm, setMovementForm] =
     useState<MovementForm>(initialMovementForm);
   const [images, setImages] = useState<File[]>([]);
+  const [toast, setToast] = useState<string | null>(null);
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const showToast = useCallback((message: string) => {
+    setToast(message);
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = setTimeout(() => setToast(null), 3200);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    };
+  }, []);
 
   const loadInventory = useCallback(async () => {
     setError("");
@@ -210,6 +273,7 @@ export default function Page() {
       setStockForm(initialStockForm());
       setImages([]);
       await loadInventory();
+      showToast("Stock entry added to inventory.");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Unable to add stock");
     } finally {
@@ -236,6 +300,7 @@ export default function Page() {
         dressId: current.dressId,
       }));
       await loadInventory();
+      showToast("Stock movement recorded.");
     } catch (cause) {
       setError(
         cause instanceof Error ? cause.message : "Unable to record movement",
@@ -246,87 +311,126 @@ export default function Page() {
   }
 
   const inputClass =
-    "w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/20";
-  const labelClass = "mb-1.5 block text-sm font-medium text-slate-700";
+    "w-full rounded-xl border border-slate-200 bg-slate-50/60 px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 transition focus:bg-white focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10";
+  const labelClass =
+    "mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-500";
 
   return (
     <AppShell>
-      <div className="mb-7 flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <p className="text-sm text-slate-500">ERP module</p>
-          <h1 className="mt-1 text-3xl font-bold">Inventory</h1>
-          <p className="mt-2 text-slate-500">
-            Manage dress stock, reservations, sales and stock history.
-          </p>
-        </div>
-        <span className="text-sm text-slate-500">
-          {data?.stock.length ?? 0} dress designs
-        </span>
-      </div>
-
-      {error && (
-        <p
-          role="alert"
-          className="mb-5 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700"
+      {/* Toast */}
+      {toast && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed top-5 right-5 z-50 flex items-center gap-3 rounded-xl border border-emerald-200 bg-white px-4 py-3 text-sm font-medium text-emerald-950 shadow-lg shadow-slate-900/10"
         >
-          {error}
-        </p>
+          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-xs font-bold text-emerald-700">
+            ✓
+          </span>
+          <span>{toast}</span>
+        </div>
       )}
 
+      <PageHeader
+        eyebrow="Warehouse · Stock & Movements"
+        title="Inventory"
+        description="Manage dress stock, order reservations, sales, and chronological history."
+      >
+        <div className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-700 shadow-sm">
+          <Boxes size={14} className="text-indigo-600" />
+          {data?.stock.length ?? 0} dress designs
+        </div>
+      </PageHeader>
+
+      {error && (
+        <div
+          role="alert"
+          className="mb-6 flex items-start gap-3 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700"
+        >
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+          <span>{error}</span>
+        </div>
+      )}
+
+      {/* KPI Strip */}
       <section
         aria-label="Inventory summary"
         className="mb-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-5"
       >
         <StatCard
-          label="Total Dress Designs"
+          label="Dress Designs"
           value={data?.summary.totalDressDesigns ?? 0}
-          accent="text-slate-900"
+          icon={Boxes}
+          tone="text-slate-700 bg-slate-100"
+          bar="bg-slate-700"
         />
         <StatCard
-          label="Total Available Dresses"
+          label="Available Stock"
           value={data?.summary.totalAvailableDresses ?? 0}
-          accent="text-emerald-700"
+          icon={CheckCircle2}
+          tone="text-emerald-700 bg-emerald-50"
+          bar="bg-emerald-500"
         />
         <StatCard
-          label="Reserved Dresses"
+          label="Reserved"
           value={data?.summary.reservedDresses ?? 0}
-          accent="text-amber-700"
+          icon={Clock3}
+          tone="text-amber-700 bg-amber-50"
+          bar="bg-amber-500"
         />
         <StatCard
-          label="Sold Dresses"
+          label="Sold"
           value={data?.summary.soldDresses ?? 0}
-          accent="text-blue-700"
+          icon={ShoppingBag}
+          tone="text-indigo-700 bg-indigo-50"
+          bar="bg-indigo-500"
         />
         <StatCard
-          label="Low Stock Dresses"
+          label="Low Stock"
           value={data?.summary.lowStockDresses ?? 0}
-          accent="text-rose-700"
+          icon={AlertTriangle}
+          tone="text-rose-700 bg-rose-50"
+          bar="bg-rose-500"
         />
       </section>
 
-      <section className="mb-8 rounded-2xl border border-slate-200 bg-white">
-        <div className="border-b border-slate-200 p-5">
-          <h2 className="font-semibold">New Stock</h2>
-          <p className="mt-1 text-sm text-slate-500">
-            Add stock to a new dress design or an existing dress code.
-          </p>
+      {/* New Stock Form */}
+      <section className="mb-8 overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-sm">
+        <div className="flex items-center gap-3 border-b border-slate-100 bg-gradient-to-r from-slate-950 via-slate-900 to-indigo-950 px-6 py-4 text-white">
+          <span className="rounded-xl bg-white/10 p-2">
+            <PackagePlus size={18} />
+          </span>
+          <div>
+            <h2 className="text-base font-semibold">New Stock Entry</h2>
+            <p className="text-xs text-slate-300">
+              Add stock to a new dress design or replenish an existing dress
+              code.
+            </p>
+          </div>
         </div>
-        <form onSubmit={addStock} className="grid gap-4 p-5 sm:grid-cols-2 xl:grid-cols-4">
+
+        <form
+          onSubmit={addStock}
+          className="grid gap-4 p-6 sm:grid-cols-2 xl:grid-cols-4"
+        >
           <label>
-            <span className={labelClass}>Dress Code</span>
+            <span className={labelClass}>Dress Code *</span>
             <input
               required
+              placeholder="e.g. DRS-201"
               value={stockForm.dressCode}
               onChange={(event) =>
                 setStockForm({ ...stockForm, dressCode: event.target.value })
               }
-              className={inputClass}
+              className={`${inputClass} font-mono`}
             />
           </label>
+
           <label>
-            <span className={labelClass}>Dress Name</span>
+            <span className={labelClass}>Dress Name *</span>
             <input
               required
+              placeholder="e.g. Velvet Sharara Set"
               value={stockForm.name}
               onChange={(event) =>
                 setStockForm({ ...stockForm, name: event.target.value })
@@ -334,9 +438,11 @@ export default function Page() {
               className={inputClass}
             />
           </label>
+
           <label>
             <span className={labelClass}>Dress Category</span>
             <input
+              placeholder="e.g. Sharara, Kurti"
               value={stockForm.category}
               onChange={(event) =>
                 setStockForm({ ...stockForm, category: event.target.value })
@@ -344,8 +450,9 @@ export default function Page() {
               className={inputClass}
             />
           </label>
+
           <label>
-            <span className={labelClass}>Quantity</span>
+            <span className={labelClass}>Quantity *</span>
             <input
               required
               min="1"
@@ -358,8 +465,9 @@ export default function Page() {
               className={inputClass}
             />
           </label>
+
           <label>
-            <span className={labelClass}>Cost Per Dress</span>
+            <span className={labelClass}>Cost Per Dress *</span>
             <input
               required
               min="0"
@@ -372,6 +480,7 @@ export default function Page() {
               className={inputClass}
             />
           </label>
+
           <label>
             <span className={labelClass}>Selling Price (optional)</span>
             <input
@@ -388,18 +497,21 @@ export default function Page() {
               className={inputClass}
             />
           </label>
+
           <label>
             <span className={labelClass}>Total Cost</span>
             <input
               readOnly
               value={money(totalCost)}
-              className={`${inputClass} bg-slate-50 text-slate-600`}
+              className={`${inputClass} bg-slate-100/80 font-semibold text-slate-700`}
             />
           </label>
+
           <label>
-            <span className={labelClass}>Supplier Name</span>
+            <span className={labelClass}>Supplier Name *</span>
             <input
               required
+              placeholder="e.g. Surat Mill"
               value={stockForm.supplierName}
               onChange={(event) =>
                 setStockForm({ ...stockForm, supplierName: event.target.value })
@@ -407,8 +519,9 @@ export default function Page() {
               className={inputClass}
             />
           </label>
+
           <label>
-            <span className={labelClass}>Stock Entry Date</span>
+            <span className={labelClass}>Stock Entry Date *</span>
             <input
               required
               type="date"
@@ -422,6 +535,7 @@ export default function Page() {
               className={inputClass}
             />
           </label>
+
           <label>
             <span className={labelClass}>Manufacturing Date</span>
             <input
@@ -436,27 +550,36 @@ export default function Page() {
               className={inputClass}
             />
           </label>
-          <label>
+
+          <div className="sm:col-span-2">
             <span className={labelClass}>Upload Dress Images</span>
-            <input
-              accept="image/jpeg,image/png,image/webp"
-              multiple
-              type="file"
-              onChange={(event) =>
-                setImages(Array.from(event.target.files ?? []))
-              }
-              className="block w-full text-sm text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-slate-100 file:px-3 file:py-2 file:text-sm file:font-medium"
-            />
-            {images.length > 0 && (
-              <span className="mt-1 block text-xs text-slate-500">
-                {images.length} image{images.length === 1 ? "" : "s"} selected
+            <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-dashed border-slate-300 bg-slate-50/70 px-4 py-2.5 text-sm text-slate-600 transition hover:border-slate-400 hover:bg-slate-50">
+              <span className="flex items-center gap-2">
+                <ImagePlus size={16} className="text-slate-500" />
+                {images.length > 0
+                  ? `${images.length} image${images.length === 1 ? "" : "s"} selected`
+                  : "Choose JPEG, PNG, or WebP files"}
               </span>
-            )}
-          </label>
+              <span className="rounded-lg bg-white px-2.5 py-1 text-xs font-semibold text-slate-800 shadow-2xs ring-1 ring-slate-200">
+                Browse
+              </span>
+              <input
+                accept="image/jpeg,image/png,image/webp"
+                multiple
+                type="file"
+                onChange={(event) =>
+                  setImages(Array.from(event.target.files ?? []))
+                }
+                className="sr-only"
+              />
+            </label>
+          </div>
+
           <label className="sm:col-span-2 xl:col-span-4">
             <span className={labelClass}>Description</span>
             <textarea
               rows={2}
+              placeholder="Fabric notes, embroidery details, or batch remarks..."
               value={stockForm.description}
               onChange={(event) =>
                 setStockForm({ ...stockForm, description: event.target.value })
@@ -464,48 +587,67 @@ export default function Page() {
               className={inputClass}
             />
           </label>
-          <div className="flex items-center justify-between gap-4 sm:col-span-2 xl:col-span-4">
-            <p className="text-sm text-slate-500">
-              Calculated total: <strong>{money(totalCost)}</strong>
+
+          <div className="flex flex-wrap items-center justify-between gap-4 border-t border-slate-100 pt-4 sm:col-span-2 xl:col-span-4">
+            <p className="text-sm text-slate-600">
+              Calculated total:{" "}
+              <strong className="text-slate-900">{money(totalCost)}</strong>
             </p>
             <button
               disabled={savingStock}
-              className="rounded-xl bg-brand px-5 py-2.5 text-sm font-semibold text-white hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
+              className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
             >
+              {savingStock && (
+                <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white" />
+              )}
               {savingStock ? "Saving..." : "Add stock"}
             </button>
           </div>
         </form>
       </section>
 
-      <section className="mb-8 overflow-hidden rounded-2xl border border-slate-200 bg-white">
-        <div className="border-b border-slate-200 p-5">
-          <h2 className="font-semibold">Old Stock</h2>
-          <p className="mt-1 text-sm text-slate-500">
-            Current dress catalogue and available quantities.
-          </p>
+      {/* Current Stock Table */}
+      <section className="mb-8 overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-6 py-4">
+          <div>
+            <h2 className="text-base font-semibold text-slate-900">
+              Current Stock Catalogue
+            </h2>
+            <p className="mt-0.5 text-xs text-slate-500">
+              Live available quantities, costing, and reference photos.
+            </p>
+          </div>
+          <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700">
+            {data?.stock.length ?? 0} styles
+          </span>
         </div>
+
         {loading ? (
-          <p className="p-8 text-center text-sm text-slate-500">
-            Loading inventory...
-          </p>
+          <div className="space-y-3 p-6">
+            {[0, 1, 2, 3].map((row) => (
+              <div
+                key={row}
+                className="h-14 animate-pulse rounded-xl bg-slate-100"
+              />
+            ))}
+          </div>
         ) : !data?.stock.length ? (
-          <p className="p-8 text-center text-sm text-slate-500">
+          <p className="p-10 text-center text-sm text-slate-500">
             No stock yet. Add a stock entry above to get started.
           </p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[1150px] text-left text-sm">
-              <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+              <thead className="border-b border-slate-100 bg-slate-50/80 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                 <tr>
-                  <th className="px-4 py-3">Dress</th>
-                  <th className="px-4 py-3">Category / Description</th>
-                  <th className="px-4 py-3">Available</th>
-                  <th className="px-4 py-3">Purchase Cost</th>
-                  <th className="px-4 py-3">Selling Price</th>
-                  <th className="px-4 py-3">Manufacturing Date</th>
-                  <th className="px-4 py-3">Stock Added</th>
-                  <th className="px-4 py-3">Images</th>
+                  <th className="px-6 py-3.5">Dress</th>
+                  <th className="px-4 py-3.5">Category / Description</th>
+                  <th className="px-4 py-3.5">Available</th>
+                  <th className="px-4 py-3.5">Purchase Cost</th>
+                  <th className="px-4 py-3.5">Selling Price</th>
+                  <th className="px-4 py-3.5">Mfg. Date</th>
+                  <th className="px-4 py-3.5">Stock Added</th>
+                  <th className="px-6 py-3.5">Images</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -515,36 +657,55 @@ export default function Page() {
                     : dress.imageUrl
                       ? [dress.imageUrl]
                       : [];
+                  const available = dress.inventory?.availableQuantity ?? 0;
+                  const minimum = dress.inventory?.minimumQuantity ?? 0;
+                  const isLow = available <= minimum;
+
                   return (
-                    <tr key={dress.id} className="align-top">
-                      <td className="px-4 py-4">
+                    <tr
+                      key={dress.id}
+                      className="align-middle transition-colors hover:bg-slate-50/90"
+                    >
+                      <td className="px-6 py-4">
                         <p className="font-semibold text-slate-900">
                           {dress.name}
                         </p>
-                        <p className="mt-1 text-xs text-slate-500">
+                        <p className="mt-0.5 font-mono text-xs text-slate-500">
                           {dress.dressCode}
                         </p>
                       </td>
                       <td className="max-w-[260px] px-4 py-4">
-                        <p>{dress.category || "—"}</p>
+                        <span className="inline-flex rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700">
+                          {dress.category || "—"}
+                        </span>
                         <p className="mt-1 line-clamp-2 text-xs text-slate-500">
                           {dress.description || "—"}
                         </p>
                       </td>
-                      <td className="px-4 py-4 font-medium">
-                        {dress.inventory?.availableQuantity ?? 0}
-                      </td>
                       <td className="px-4 py-4">
+                        <span
+                          className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ring-inset ${
+                            isLow
+                              ? "bg-amber-50 text-amber-700 ring-amber-600/20"
+                              : "bg-emerald-50 text-emerald-700 ring-emerald-600/20"
+                          }`}
+                        >
+                          {available}
+                        </span>
+                      </td>
+                      <td className="px-4 py-4 text-slate-700">
                         {money(dress.manufacturingCost)}
                       </td>
-                      <td className="px-4 py-4">{money(dress.sellingPrice)}</td>
-                      <td className="px-4 py-4">
+                      <td className="px-4 py-4 font-semibold text-slate-900">
+                        {money(dress.sellingPrice)}
+                      </td>
+                      <td className="px-4 py-4 text-slate-600">
                         {displayDate(dress.manufacturingDate)}
                       </td>
-                      <td className="px-4 py-4">
+                      <td className="px-4 py-4 text-slate-600">
                         {displayDate(dress.stockAddedDate)}
                       </td>
-                      <td className="px-4 py-4">
+                      <td className="px-6 py-4">
                         {imageUrls.length ? (
                           <div className="flex gap-2">
                             {imageUrls.map((url) => (
@@ -559,7 +720,7 @@ export default function Page() {
                                 <img
                                   src={url}
                                   alt={dress.name}
-                                  className="h-10 w-10 rounded-lg object-cover"
+                                  className="h-10 w-10 rounded-lg border border-slate-200 object-cover transition hover:opacity-90"
                                 />
                               </a>
                             ))}
@@ -577,16 +738,25 @@ export default function Page() {
         )}
       </section>
 
-      <section className="mb-8 rounded-2xl border border-slate-200 bg-white">
-        <div className="border-b border-slate-200 p-5">
-          <h2 className="font-semibold">Record Stock Movement</h2>
-          <p className="mt-1 text-sm text-slate-500">
-            Log reservations, sales, damage, returns and stock adjustments.
-          </p>
+      {/* Record Stock Movement */}
+      <section className="mb-8 overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-sm">
+        <div className="flex items-center gap-3 border-b border-slate-100 px-6 py-4">
+          <span className="rounded-xl bg-indigo-50 p-2 text-indigo-600">
+            <ArrowLeftRight size={17} />
+          </span>
+          <div>
+            <h2 className="text-base font-semibold text-slate-900">
+              Record Stock Movement
+            </h2>
+            <p className="text-xs text-slate-500">
+              Log reservations, sales, damage, returns, and stock adjustments.
+            </p>
+          </div>
         </div>
+
         <form
           onSubmit={recordMovement}
-          className="grid gap-4 p-5 sm:grid-cols-2 xl:grid-cols-5"
+          className="grid gap-4 p-6 sm:grid-cols-2 xl:grid-cols-5"
         >
           <label>
             <span className={labelClass}>Dress</span>
@@ -594,7 +764,10 @@ export default function Page() {
               required
               value={movementForm.dressId}
               onChange={(event) =>
-                setMovementForm({ ...movementForm, dressId: event.target.value })
+                setMovementForm({
+                  ...movementForm,
+                  dressId: event.target.value,
+                })
               }
               className={inputClass}
             >
@@ -606,6 +779,7 @@ export default function Page() {
               ))}
             </select>
           </label>
+
           <label>
             <span className={labelClass}>Movement</span>
             <select
@@ -626,6 +800,7 @@ export default function Page() {
               <option value="ADJUSTMENT">Stock adjustment</option>
             </select>
           </label>
+
           <label>
             <span className={labelClass}>
               Quantity{movementForm.type === "ADJUSTMENT" ? " (+/-)" : ""}
@@ -637,14 +812,19 @@ export default function Page() {
               min={movementForm.type === "ADJUSTMENT" ? undefined : "1"}
               value={movementForm.quantity}
               onChange={(event) =>
-                setMovementForm({ ...movementForm, quantity: event.target.value })
+                setMovementForm({
+                  ...movementForm,
+                  quantity: event.target.value,
+                })
               }
               className={inputClass}
             />
           </label>
+
           <label>
             <span className={labelClass}>Reference / Order No.</span>
             <input
+              placeholder="e.g. ORD-102"
               value={movementForm.reference}
               onChange={(event) =>
                 setMovementForm({
@@ -655,9 +835,11 @@ export default function Page() {
               className={inputClass}
             />
           </label>
+
           <label>
             <span className={labelClass}>Note</span>
             <input
+              placeholder="Optional remark"
               value={movementForm.note}
               onChange={(event) =>
                 setMovementForm({ ...movementForm, note: event.target.value })
@@ -665,73 +847,105 @@ export default function Page() {
               className={inputClass}
             />
           </label>
+
           <div className="sm:col-span-2 xl:col-span-5">
             <button
               disabled={savingMovement || !data?.stock.length}
-              className="rounded-xl border border-slate-300 px-5 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-5 py-2.5 text-sm font-semibold text-slate-800 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
             >
+              {savingMovement && (
+                <span className="h-4 w-4 animate-spin rounded-full border-2 border-slate-300 border-t-slate-900" />
+              )}
               {savingMovement ? "Recording..." : "Record movement"}
             </button>
           </div>
         </form>
       </section>
 
-      <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
-        <div className="border-b border-slate-200 p-5">
-          <h2 className="font-semibold">Stock History</h2>
-          <p className="mt-1 text-sm text-slate-500">
-            Chronological record of all stock additions and changes.
-          </p>
+      {/* Stock History */}
+      <section className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-sm">
+        <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-6 py-4">
+          <div className="flex items-center gap-3">
+            <span className="rounded-xl bg-slate-100 p-2 text-slate-700">
+              <History size={17} />
+            </span>
+            <div>
+              <h2 className="text-base font-semibold text-slate-900">
+                Stock History
+              </h2>
+              <p className="text-xs text-slate-500">
+                Chronological record of all stock additions and adjustments.
+              </p>
+            </div>
+          </div>
+          <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700">
+            {data?.movements.length ?? 0} entries
+          </span>
         </div>
+
         {!data?.movements.length ? (
-          <p className="p-8 text-center text-sm text-slate-500">
+          <p className="p-10 text-center text-sm text-slate-500">
             No stock movements recorded yet.
           </p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[850px] text-left text-sm">
-              <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+              <thead className="border-b border-slate-100 bg-slate-50/80 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                 <tr>
-                  <th className="px-4 py-3">Date</th>
-                  <th className="px-4 py-3">Movement</th>
-                  <th className="px-4 py-3">Dress</th>
-                  <th className="px-4 py-3">Quantity</th>
-                  <th className="px-4 py-3">Supplier / Cost</th>
-                  <th className="px-4 py-3">Reference / Note</th>
+                  <th className="px-6 py-3.5">Date</th>
+                  <th className="px-4 py-3.5">Movement</th>
+                  <th className="px-4 py-3.5">Dress</th>
+                  <th className="px-4 py-3.5">Quantity</th>
+                  <th className="px-4 py-3.5">Supplier / Cost</th>
+                  <th className="px-6 py-3.5">Reference / Note</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {data.movements.map((movement) => (
-                  <tr key={movement.id}>
-                    <td className="whitespace-nowrap px-4 py-4">
+                  <tr
+                    key={movement.id}
+                    className="transition-colors hover:bg-slate-50/90"
+                  >
+                    <td className="whitespace-nowrap px-6 py-4 text-slate-600">
                       {displayDate(movement.createdAt)}
                     </td>
-                    <td className="px-4 py-4 font-medium">
-                      {movementLabels[movement.type] ?? movement.type}
+                    <td className="px-4 py-4">
+                      <span
+                        className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ring-inset ${
+                          movementStyles[movement.type] ??
+                          "bg-slate-100 text-slate-700 ring-slate-600/15"
+                        }`}
+                      >
+                        {movementLabels[movement.type] ?? movement.type}
+                      </span>
                     </td>
                     <td className="px-4 py-4">
-                      <p>{movement.dress.name}</p>
-                      <p className="mt-1 text-xs text-slate-500">
+                      <p className="font-medium text-slate-900">
+                        {movement.dress.name}
+                      </p>
+                      <p className="mt-0.5 font-mono text-xs text-slate-500">
                         {movement.dress.dressCode}
                       </p>
                     </td>
-                    <td className="px-4 py-4">
+                    <td className="px-4 py-4 font-semibold text-slate-900">
                       {movement.type === "ADJUSTMENT" && movement.quantity > 0
                         ? `+${movement.quantity}`
                         : movement.quantity}
                     </td>
-                    <td className="px-4 py-4">
+                    <td className="px-4 py-4 text-slate-700">
                       {movement.supplierName || "—"}
                       {movement.unitCost != null && (
-                        <p className="mt-1 text-xs text-slate-500">
+                        <p className="mt-0.5 text-xs text-slate-500">
                           {money(movement.unitCost)} each
                         </p>
                       )}
                     </td>
-                    <td className="max-w-[240px] px-4 py-4">
-                      <p>{movement.reference || "—"}</p>
+                    <td className="max-w-[240px] px-6 py-4">
+                      <p className="font-medium text-slate-800">
+                        {movement.reference || "—"}
+                      </p>
                       {movement.note && (
-                        <p className="mt-1 text-xs text-slate-500">
+                        <p className="mt-0.5 text-xs text-slate-500">
                           {movement.note}
                         </p>
                       )}
