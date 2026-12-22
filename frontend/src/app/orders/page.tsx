@@ -153,6 +153,7 @@ export default function OrdersPage() {
   >("all");
   const [partyFilter, setPartyFilter] = useState("");
   const [deliveryFilter, setDeliveryFilter] = useState("");
+  const [monthFilter, setMonthFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
   const [expandedOrder, setExpandedOrder] = useState<string | null>(null);
   const [savingStatus, setSavingStatus] = useState<string | null>(null);
@@ -227,27 +228,42 @@ export default function OrdersPage() {
     return { totalValue, totalDue };
   }, [orders]);
 
+  const monthOrderCount = useMemo(
+    () =>
+      orders.filter((order) =>
+        localDate(order.orderDate).startsWith(monthFilter),
+      ).length,
+    [orders, monthFilter],
+  );
+
   const visibleOrders = useMemo(() => {
     const party = partyFilter.trim().toLowerCase();
     return orders.filter((order) => {
       if (view !== "all" && orderGroup(order.status) !== view) return false;
       if (party && !order.customer.name.toLowerCase().includes(party))
         return false;
+      if (monthFilter && !localDate(order.orderDate).startsWith(monthFilter))
+        return false;
       if (deliveryFilter && localDate(order.deliveryDate) !== deliveryFilter)
         return false;
       if (statusFilter && order.status !== statusFilter) return false;
       return true;
     });
-  }, [orders, view, partyFilter, deliveryFilter, statusFilter]);
+  }, [orders, view, partyFilter, deliveryFilter, monthFilter, statusFilter]);
 
   const hasFilters = Boolean(
-    partyFilter.trim() || deliveryFilter || statusFilter || view !== "all",
+    partyFilter.trim() ||
+    deliveryFilter ||
+    monthFilter ||
+    statusFilter ||
+    view !== "all",
   );
 
   const clearFilters = () => {
     setView("all");
     setPartyFilter("");
     setDeliveryFilter("");
+    setMonthFilter("");
     setStatusFilter("");
   };
 
@@ -414,7 +430,7 @@ export default function OrdersPage() {
       </div>
 
       {/* Filter Bar */}
-      <div className="mb-5 grid gap-3 rounded-2xl border border-slate-200/90 bg-white p-4 shadow-sm md:grid-cols-3">
+      <div className="mb-5 grid gap-3 rounded-2xl border border-slate-200/90 bg-white p-4 shadow-sm md:grid-cols-2 xl:grid-cols-4">
         <label className="relative block">
           <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-500">
             Party name
@@ -445,6 +461,27 @@ export default function OrdersPage() {
 
         <label>
           <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-500">
+            Order month
+          </span>
+          <input
+            type="month"
+            value={monthFilter}
+            onChange={(event) => setMonthFilter(event.target.value)}
+            className="w-full rounded-xl border border-slate-200 bg-slate-50/60 px-3.5 py-2.5 text-sm text-slate-900 transition focus:bg-white focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10"
+          />
+          {monthFilter && (
+            <span className="mt-1.5 block text-xs font-medium text-indigo-700">
+              {monthOrderCount} {monthOrderCount === 1 ? "order" : "orders"} in{" "}
+              {new Date(`${monthFilter}-01T00:00:00`).toLocaleDateString(
+                "en-IN",
+                { month: "long", year: "numeric" },
+              )}
+            </span>
+          )}
+        </label>
+
+        <label>
+          <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-500">
             Order status
           </span>
           <select
@@ -470,7 +507,8 @@ export default function OrdersPage() {
               {tabs.find(([key]) => key === view)?.[1]}
             </h2>
             <p className="text-xs text-slate-500">
-              Expand any order to edit items, update status, or review payments.
+              Edit or delete orders from the row actions, or expand an order to
+              review details and payments.
             </p>
           </div>
           <div className="flex items-center gap-3">
@@ -506,6 +544,7 @@ export default function OrdersPage() {
                   "Advance",
                   "Remaining",
                   "Status",
+                  "Actions",
                 ].map((heading) => (
                   <th key={heading} className="px-4 py-3.5">
                     {heading}
@@ -516,7 +555,7 @@ export default function OrdersPage() {
             <tbody className="divide-y divide-slate-100">
               {loading ? (
                 <tr>
-                  <td colSpan={11} className="p-6">
+                  <td colSpan={12} className="p-6">
                     <div className="space-y-3">
                       {[0, 1, 2, 3].map((row) => (
                         <div
@@ -564,7 +603,7 @@ export default function OrdersPage() {
               {!loading && !visibleOrders.length && (
                 <tr>
                   <td
-                    colSpan={11}
+                    colSpan={12}
                     className="px-5 py-14 text-center text-sm text-slate-500"
                   >
                     No orders match these filters.
@@ -685,6 +724,37 @@ function FragmentRow({
         return { ...item, [key]: value };
       }),
     }));
+  };
+
+  const startEditing = () => {
+    setEditError("");
+    setEditForm({
+      name: order.customer.name,
+      phone: order.customer.phone ?? "",
+      address: order.customer.address ?? "",
+      orderDate: localDate(order.orderDate),
+      deliveryDate: localDate(order.deliveryDate),
+      dueDate: localDate(order.dueDate ?? order.deliveryDate),
+      deliveryAddress: order.deliveryAddress ?? "",
+      status: order.status,
+      notes: order.notes ?? "",
+      items: order.items.map((item) => ({
+        dressCode: item.dress.dressCode,
+        quantity: String(item.quantity),
+        unitPrice: String(item.unitPrice),
+      })),
+    });
+    setEditing(true);
+  };
+
+  const confirmDelete = () => {
+    if (
+      window.confirm(
+        `Delete ${order.orderNumber}? This cannot be undone. Orders with payment records cannot be deleted; cancel them instead.`,
+      )
+    ) {
+      onDelete();
+    }
   };
 
   const submitEdit = async (event: React.FormEvent<HTMLFormElement>) => {
@@ -809,11 +879,36 @@ function FragmentRow({
                 : "Cancelled"}
           </span>
         </td>
+        <td className="px-4 py-3.5">
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                if (!expanded) onToggle();
+                startEditing();
+              }}
+              aria-label={`Edit ${order.orderNumber}`}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+            >
+              <Pencil size={13} />
+              Edit
+            </button>
+            <button
+              type="button"
+              onClick={confirmDelete}
+              aria-label={`Delete ${order.orderNumber}`}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-rose-700 transition hover:bg-rose-50"
+            >
+              <Trash2 size={13} />
+              Delete
+            </button>
+          </div>
+        </td>
       </tr>
 
       {expanded && (
         <tr className="bg-slate-50/80">
-          <td colSpan={11} className="px-6 py-5">
+          <td colSpan={12} className="px-6 py-5">
             <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-sm">
               <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
                 <div>
@@ -829,24 +924,8 @@ function FragmentRow({
                   <button
                     type="button"
                     onClick={() => {
-                      setEditError("");
-                      setEditForm({
-                        name: order.customer.name,
-                        phone: order.customer.phone ?? "",
-                        address: order.customer.address ?? "",
-                        orderDate: localDate(order.orderDate),
-                        deliveryDate: localDate(order.deliveryDate),
-                        dueDate: localDate(order.dueDate ?? order.deliveryDate),
-                        deliveryAddress: order.deliveryAddress ?? "",
-                        status: order.status,
-                        notes: order.notes ?? "",
-                        items: order.items.map((item) => ({
-                          dressCode: item.dress.dressCode,
-                          quantity: String(item.quantity),
-                          unitPrice: String(item.unitPrice),
-                        })),
-                      });
-                      setEditing((current) => !current);
+                      if (editing) setEditing(false);
+                      else startEditing();
                     }}
                     className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
                   >
@@ -855,15 +934,7 @@ function FragmentRow({
                   </button>
                   <button
                     type="button"
-                    onClick={() => {
-                      if (
-                        window.confirm(
-                          `Delete ${order.orderNumber}? This cannot be undone. Orders with payment records cannot be deleted; cancel them instead.`,
-                        )
-                      ) {
-                        onDelete();
-                      }
-                    }}
+                    onClick={confirmDelete}
                     className="inline-flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50/60 px-3.5 py-2 text-xs font-semibold text-rose-700 transition hover:bg-rose-100/70"
                   >
                     <Trash2 size={14} />

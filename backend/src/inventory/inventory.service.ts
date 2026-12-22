@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -8,6 +9,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import {
   CreateStockEntryDto,
   CreateStockMovementDto,
+  UpdateInventoryItemDto,
 } from './inventory.dto';
 
 @Injectable()
@@ -67,12 +69,23 @@ export class InventoryService {
       const existing = await transaction.dress.findUnique({
         where: { dressCode: dto.dressCode },
       });
+      if (
+        existing?.size &&
+        dto.size &&
+        existing.size.trim().toUpperCase() !== dto.size.trim().toUpperCase()
+      ) {
+        throw new BadRequestException(
+          'A dress code can only have one size in the current inventory catalogue',
+        );
+      }
       const dress = existing
         ? await transaction.dress.update({
             where: { id: existing.id },
             data: {
+              active: true,
               name: dto.name,
               ...(dto.category !== undefined ? { category: dto.category || null } : {}),
+              ...(dto.size !== undefined ? { size: dto.size || null } : {}),
               manufacturingCost: dto.unitCost,
               ...(dto.sellingPrice !== undefined
                 ? { sellingPrice: dto.sellingPrice }
@@ -95,6 +108,7 @@ export class InventoryService {
               dressCode: dto.dressCode,
               name: dto.name,
               category: dto.category || null,
+              size: dto.size || null,
               manufacturingCost: dto.unitCost,
               sellingPrice: dto.sellingPrice ?? 0,
               description: dto.description || null,
@@ -128,6 +142,81 @@ export class InventoryService {
         where: { id: dress.id },
         include: { inventory: true },
       });
+    });
+  }
+
+  async update(id: string, dto: UpdateInventoryItemDto) {
+    return this.prisma.$transaction(async (transaction) => {
+      const dress = await transaction.dress.findUnique({
+        where: { id },
+        include: { inventory: true },
+      });
+      if (!dress || !dress.active) throw new NotFoundException('Dress not found');
+
+      const currentAvailable = dress.inventory?.availableQuantity ?? 0;
+      const newAvailable = dto.availableQuantity ?? currentAvailable;
+      const adjustment = newAvailable - currentAvailable;
+
+      if (dto.dressCode !== undefined && dto.dressCode !== dress.dressCode) {
+        const codeInUse = await transaction.dress.findUnique({
+          where: { dressCode: dto.dressCode },
+          select: { id: true },
+        });
+        if (codeInUse) {
+          throw new ConflictException('Dress code already exists');
+        }
+      }
+
+      const updatedDress = await transaction.dress.update({
+        where: { id },
+        data: {
+          ...(dto.dressCode !== undefined ? { dressCode: dto.dressCode } : {}),
+          ...(dto.name !== undefined ? { name: dto.name } : {}),
+          ...(dto.category !== undefined ? { category: dto.category } : {}),
+          ...(dto.size !== undefined ? { size: dto.size } : {}),
+          ...(dto.unitCost !== undefined
+            ? { manufacturingCost: dto.unitCost }
+            : {}),
+          ...(dto.sellingPrice !== undefined
+            ? { sellingPrice: dto.sellingPrice }
+            : {}),
+          ...(dto.description !== undefined
+            ? { description: dto.description }
+            : {}),
+        },
+      });
+
+      const inventory = await transaction.inventory.upsert({
+        where: { dressId: id },
+        create: { dressId: id, availableQuantity: newAvailable },
+        update:
+          dto.availableQuantity !== undefined
+            ? { availableQuantity: newAvailable }
+            : {},
+      });
+
+      if (adjustment !== 0) {
+        await transaction.stockMovement.create({
+          data: {
+            dressId: id,
+            type: StockMovementType.ADJUSTMENT,
+            quantity: adjustment,
+            note: 'Inventory catalogue quantity edit',
+          },
+        });
+      }
+
+      return { ...updatedDress, inventory };
+    });
+  }
+
+  async remove(id: string) {
+    const dress = await this.prisma.dress.findUnique({ where: { id } });
+    if (!dress || !dress.active) throw new NotFoundException('Dress not found');
+
+    return this.prisma.dress.update({
+      where: { id },
+      data: { active: false },
     });
   }
 

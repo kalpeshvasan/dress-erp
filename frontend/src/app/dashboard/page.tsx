@@ -165,44 +165,75 @@ function DataTable({
   emptyText: string;
 }) {
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full min-w-[480px] text-left text-sm">
-        <thead className="border-b border-slate-100 bg-slate-50/80 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-          <tr>
-            {headers.map((header) => (
-              <th key={header} className="px-6 py-3">
-                {header}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-slate-100">
-          {rows.length ? (
-            rows.map((row, rowIndex) => (
-              <tr
-                key={rowIndex}
-                className="text-slate-700 transition-colors hover:bg-slate-50/90"
-              >
-                {row.map((cell, cellIndex) => (
-                  <td key={cellIndex} className="px-6 py-3.5">
-                    {cell}
-                  </td>
-                ))}
-              </tr>
-            ))
-          ) : (
+    <>
+      <div className="hidden overflow-x-auto sm:block">
+        <table className="w-full min-w-[480px] text-left text-sm">
+          <thead className="border-b border-slate-100 bg-slate-50/80 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
             <tr>
-              <td
-                colSpan={headers.length}
-                className="px-6 py-10 text-center text-sm text-slate-500"
-              >
-                {emptyText}
-              </td>
+              {headers.map((header) => (
+                <th key={header} scope="col" className="px-6 py-3">
+                  {header}
+                </th>
+              ))}
             </tr>
-          )}
-        </tbody>
-      </table>
-    </div>
+          </thead>
+          <tbody className="divide-y divide-slate-100">
+            {rows.length ? (
+              rows.map((row, rowIndex) => (
+                <tr
+                  key={rowIndex}
+                  className="text-slate-700 transition-colors hover:bg-slate-50/90"
+                >
+                  {row.map((cell, cellIndex) => (
+                    <td key={cellIndex} className="px-6 py-3.5">
+                      {cell}
+                    </td>
+                  ))}
+                </tr>
+              ))
+            ) : (
+              <tr>
+                <td
+                  colSpan={headers.length}
+                  className="px-6 py-10 text-center text-sm text-slate-500"
+                >
+                  {emptyText}
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      <div className="space-y-3 p-3 sm:hidden">
+        {rows.length ? (
+          rows.map((row, rowIndex) => (
+            <dl
+              key={rowIndex}
+              className="space-y-2 rounded-xl border border-slate-200 bg-white p-3"
+            >
+              {headers.map((header, cellIndex) => (
+                <div
+                  key={header}
+                  className="grid grid-cols-[minmax(5.5rem,0.8fr)_minmax(0,1.4fr)] gap-3 border-b border-slate-100 pb-2 last:border-b-0 last:pb-0"
+                >
+                  <dt className="text-xs font-medium text-slate-500">
+                    {header}
+                  </dt>
+                  <dd className="min-w-0 break-words text-sm text-slate-700">
+                    {row[cellIndex] ?? "—"}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          ))
+        ) : (
+          <p className="rounded-xl border border-slate-100 px-4 py-8 text-center text-sm text-slate-500">
+            {emptyText}
+          </p>
+        )}
+      </div>
+    </>
   );
 }
 

@@ -17,7 +17,11 @@ import {
   History,
   ImagePlus,
   PackagePlus,
+  Pencil,
+  Plus,
   ShoppingBag,
+  Trash2,
+  X,
 } from "lucide-react";
 import AppShell from "@/components/AppShell";
 import PageHeader from "@/components/PageHeader";
@@ -28,6 +32,7 @@ type StockRow = {
   dressCode: string;
   name: string;
   category?: string | null;
+  size?: string | null;
   description?: string | null;
   manufacturingCost: number | string;
   sellingPrice: number | string;
@@ -70,12 +75,24 @@ type StockForm = {
   dressCode: string;
   name: string;
   category: string;
+  size: string;
   quantity: string;
   unitCost: string;
   sellingPrice: string;
   supplierName: string;
   stockEntryDate: string;
   manufacturingDate: string;
+  description: string;
+};
+
+type StockEditForm = {
+  dressCode: string;
+  name: string;
+  category: string;
+  size: string;
+  availableQuantity: string;
+  unitCost: string;
+  sellingPrice: string;
   description: string;
 };
 
@@ -91,6 +108,7 @@ const initialStockForm = (): StockForm => ({
   dressCode: "",
   name: "",
   category: "",
+  size: "",
   quantity: "1",
   unitCost: "",
   sellingPrice: "",
@@ -192,8 +210,15 @@ export default function Page() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [savingStock, setSavingStock] = useState(false);
+  const [savingEdit, setSavingEdit] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
   const [savingMovement, setSavingMovement] = useState(false);
   const [stockForm, setStockForm] = useState<StockForm>(initialStockForm);
+  const [showStockForm, setShowStockForm] = useState(false);
+  const [editingStock, setEditingStock] = useState<{
+    id: string;
+    form: StockEditForm;
+  } | null>(null);
   const [movementForm, setMovementForm] =
     useState<MovementForm>(initialMovementForm);
   const [images, setImages] = useState<File[]>([]);
@@ -259,6 +284,7 @@ export default function Page() {
         method: "POST",
         body: JSON.stringify({
           ...stockForm,
+          size: stockForm.size || undefined,
           quantity: Number(stockForm.quantity),
           unitCost: Number(stockForm.unitCost),
           sellingPrice: stockForm.sellingPrice
@@ -272,12 +298,85 @@ export default function Page() {
       });
       setStockForm(initialStockForm());
       setImages([]);
+      setShowStockForm(false);
       await loadInventory();
       showToast("Stock entry added to inventory.");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Unable to add stock");
     } finally {
       setSavingStock(false);
+    }
+  }
+
+  function startEditingStock(dress: StockRow) {
+    setEditingStock({
+      id: dress.id,
+      form: {
+        dressCode: dress.dressCode,
+        name: dress.name,
+        category: dress.category ?? "",
+        size: dress.size ?? "",
+        availableQuantity: String(dress.inventory?.availableQuantity ?? 0),
+        unitCost: String(dress.manufacturingCost),
+        sellingPrice: String(dress.sellingPrice),
+        description: dress.description ?? "",
+      },
+    });
+    setError("");
+  }
+
+  async function saveStockEdit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!editingStock) return;
+    setSavingEdit(true);
+    setError("");
+    try {
+      await apiRequest(`/inventory/${editingStock.id}`, {
+        method: "PATCH",
+        body: JSON.stringify({
+          ...editingStock.form,
+          size: editingStock.form.size || null,
+          category: editingStock.form.category || null,
+          description: editingStock.form.description || null,
+          availableQuantity: Number(editingStock.form.availableQuantity),
+          unitCost: Number(editingStock.form.unitCost),
+          sellingPrice: Number(editingStock.form.sellingPrice),
+        }),
+      });
+      setEditingStock(null);
+      await loadInventory();
+      showToast("Inventory item updated.");
+    } catch (cause) {
+      setError(
+        cause instanceof Error ? cause.message : "Unable to update inventory",
+      );
+    } finally {
+      setSavingEdit(false);
+    }
+  }
+
+  async function deleteStock(dress: StockRow) {
+    if (
+      !window.confirm(
+        `Archive ${dress.dressCode} (${dress.name}) from active inventory? Historical order and stock records will be retained.`,
+      )
+    ) {
+      return;
+    }
+
+    setDeletingId(dress.id);
+    setError("");
+    try {
+      await apiRequest(`/inventory/${dress.id}`, { method: "DELETE" });
+      if (editingStock?.id === dress.id) setEditingStock(null);
+      await loadInventory();
+      showToast("Inventory item archived.");
+    } catch (cause) {
+      setError(
+        cause instanceof Error ? cause.message : "Unable to archive inventory",
+      );
+    } finally {
+      setDeletingId(null);
     }
   }
 
@@ -394,7 +493,19 @@ export default function Page() {
         />
       </section>
 
+      <div className="mb-5 flex justify-end">
+        <button
+          type="button"
+          onClick={() => setShowStockForm((visible) => !visible)}
+          className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800"
+        >
+          {showStockForm ? <X size={16} /> : <Plus size={16} />}
+          {showStockForm ? "Close stock form" : "Add stock"}
+        </button>
+      </div>
+
       {/* New Stock Form */}
+      {showStockForm && (
       <section className="mb-8 overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-sm">
         <div className="flex items-center gap-3 border-b border-slate-100 bg-gradient-to-r from-slate-950 via-slate-900 to-indigo-950 px-6 py-4 text-white">
           <span className="rounded-xl bg-white/10 p-2">
@@ -449,6 +560,25 @@ export default function Page() {
               }
               className={inputClass}
             />
+          </label>
+
+          <label>
+            <span className={labelClass}>Size</span>
+            <select
+              value={stockForm.size}
+              onChange={(event) =>
+                setStockForm({ ...stockForm, size: event.target.value })
+              }
+              className={inputClass}
+            >
+              <option value="">Select size</option>
+              <option value="S">S</option>
+              <option value="M">M</option>
+              <option value="L">L</option>
+              <option value="XL">XL</option>
+              <option value="XXL">XXL</option>
+              <option value="Free Size">Free Size</option>
+            </select>
           </label>
 
           <label>
@@ -594,6 +724,18 @@ export default function Page() {
               <strong className="text-slate-900">{money(totalCost)}</strong>
             </p>
             <button
+              type="button"
+              onClick={() => {
+                setShowStockForm(false);
+                setStockForm(initialStockForm());
+                setImages([]);
+              }}
+              disabled={savingStock}
+              className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-60"
+            >
+              Cancel
+            </button>
+            <button
               disabled={savingStock}
               className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
             >
@@ -605,6 +747,7 @@ export default function Page() {
           </div>
         </form>
       </section>
+      )}
 
       {/* Current Stock Table */}
       <section className="mb-8 overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-sm">
@@ -614,7 +757,7 @@ export default function Page() {
               Current Stock Catalogue
             </h2>
             <p className="mt-0.5 text-xs text-slate-500">
-              Live available quantities, costing, and reference photos.
+              Available stock by size, with item details and actions.
             </p>
           </div>
           <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700">
@@ -637,29 +780,27 @@ export default function Page() {
           </p>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[1150px] text-left text-sm">
+            <table className="w-full min-w-[920px] text-left text-sm">
               <thead className="border-b border-slate-100 bg-slate-50/80 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                 <tr>
-                  <th className="px-6 py-3.5">Dress</th>
-                  <th className="px-4 py-3.5">Category / Description</th>
-                  <th className="px-4 py-3.5">Available</th>
+                  <th className="px-6 py-3.5">Dress Code / Name</th>
+                  <th className="px-4 py-3.5">No. of Items</th>
+                  <th className="px-4 py-3.5">Available M</th>
+                  <th className="px-4 py-3.5">Available XL</th>
+                  <th className="px-4 py-3.5">Available XXL</th>
                   <th className="px-4 py-3.5">Purchase Cost</th>
                   <th className="px-4 py-3.5">Selling Price</th>
-                  <th className="px-4 py-3.5">Mfg. Date</th>
-                  <th className="px-4 py-3.5">Stock Added</th>
-                  <th className="px-6 py-3.5">Images</th>
+                  <th className="px-6 py-3.5">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {data.stock.map((dress) => {
-                  const imageUrls = dress.imageUrls?.length
-                    ? dress.imageUrls
-                    : dress.imageUrl
-                      ? [dress.imageUrl]
-                      : [];
                   const available = dress.inventory?.availableQuantity ?? 0;
                   const minimum = dress.inventory?.minimumQuantity ?? 0;
                   const isLow = available <= minimum;
+                  const size = dress.size?.trim().toUpperCase();
+                  const totalItems =
+                    available + (dress.inventory?.reservedQuantity ?? 0);
 
                   return (
                     <tr
@@ -674,60 +815,48 @@ export default function Page() {
                           {dress.dressCode}
                         </p>
                       </td>
-                      <td className="max-w-[260px] px-4 py-4">
-                        <span className="inline-flex rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700">
-                          {dress.category || "—"}
-                        </span>
-                        <p className="mt-1 line-clamp-2 text-xs text-slate-500">
-                          {dress.description || "—"}
-                        </p>
+                      <td className="px-4 py-4 font-semibold text-slate-900">
+                        {totalItems}
                       </td>
-                      <td className="px-4 py-4">
-                        <span
-                          className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ring-inset ${
-                            isLow
-                              ? "bg-amber-50 text-amber-700 ring-amber-600/20"
-                              : "bg-emerald-50 text-emerald-700 ring-emerald-600/20"
-                          }`}
-                        >
-                          {available}
-                        </span>
-                      </td>
+                      {(["M", "XL", "XXL"] as const).map((availableSize) => (
+                        <td key={availableSize} className="px-4 py-4">
+                          <span
+                            className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ring-inset ${
+                              isLow && size === availableSize
+                                ? "bg-amber-50 text-amber-700 ring-amber-600/20"
+                                : "bg-emerald-50 text-emerald-700 ring-emerald-600/20"
+                            }`}
+                          >
+                            {size === availableSize ? available : 0}
+                          </span>
+                        </td>
+                      ))}
                       <td className="px-4 py-4 text-slate-700">
                         {money(dress.manufacturingCost)}
                       </td>
                       <td className="px-4 py-4 font-semibold text-slate-900">
                         {money(dress.sellingPrice)}
                       </td>
-                      <td className="px-4 py-4 text-slate-600">
-                        {displayDate(dress.manufacturingDate)}
-                      </td>
-                      <td className="px-4 py-4 text-slate-600">
-                        {displayDate(dress.stockAddedDate)}
-                      </td>
                       <td className="px-6 py-4">
-                        {imageUrls.length ? (
-                          <div className="flex gap-2">
-                            {imageUrls.map((url) => (
-                              <a
-                                key={url}
-                                href={url}
-                                target="_blank"
-                                rel="noreferrer"
-                                aria-label={`View image for ${dress.name}`}
-                              >
-                                {/* eslint-disable-next-line @next/next/no-img-element */}
-                                <img
-                                  src={url}
-                                  alt={dress.name}
-                                  className="h-10 w-10 rounded-lg border border-slate-200 object-cover transition hover:opacity-90"
-                                />
-                              </a>
-                            ))}
-                          </div>
-                        ) : (
-                          "—"
-                        )}
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => startEditingStock(dress)}
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+                          >
+                            <Pencil size={13} />
+                            Edit
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void deleteStock(dress)}
+                            disabled={deletingId === dress.id}
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 px-2.5 py-1.5 text-xs font-semibold text-rose-700 transition hover:bg-rose-50 disabled:opacity-60"
+                          >
+                            <Trash2 size={13} />
+                            {deletingId === dress.id ? "Archiving..." : "Delete"}
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   );
@@ -737,6 +866,170 @@ export default function Page() {
           </div>
         )}
       </section>
+
+      {editingStock && (
+        <section className="mb-8 overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-sm">
+          <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
+            <div>
+              <h2 className="text-base font-semibold text-slate-900">
+                Edit Inventory Item
+              </h2>
+              <p className="mt-0.5 text-xs text-slate-500">
+                Quantity changes are recorded as stock adjustments.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setEditingStock(null)}
+              className="rounded-lg p-2 text-slate-500 hover:bg-slate-100"
+              aria-label="Close edit form"
+            >
+              <X size={18} />
+            </button>
+          </div>
+          <form
+            onSubmit={saveStockEdit}
+            className="grid gap-4 p-6 sm:grid-cols-2 xl:grid-cols-4"
+          >
+            {(
+              [
+                ["dressCode", "Dress Code", true],
+                ["name", "Dress Name", true],
+                ["category", "Category", false],
+              ] as const
+            ).map(([field, label, required]) => (
+              <label key={field}>
+                <span className={labelClass}>{label}</span>
+                <input
+                  required={required}
+                  value={editingStock.form[field]}
+                  onChange={(event) =>
+                    setEditingStock({
+                      ...editingStock,
+                      form: {
+                        ...editingStock.form,
+                        [field]: event.target.value,
+                      },
+                    })
+                  }
+                  className={inputClass}
+                />
+              </label>
+            ))}
+            <label>
+              <span className={labelClass}>Size</span>
+              <select
+                value={editingStock.form.size}
+                onChange={(event) =>
+                  setEditingStock({
+                    ...editingStock,
+                    form: { ...editingStock.form, size: event.target.value },
+                  })
+                }
+                className={inputClass}
+              >
+                <option value="">Select size</option>
+                <option value="S">S</option>
+                <option value="M">M</option>
+                <option value="L">L</option>
+                <option value="XL">XL</option>
+                <option value="XXL">XXL</option>
+                <option value="Free Size">Free Size</option>
+              </select>
+            </label>
+            <label>
+              <span className={labelClass}>Available Quantity</span>
+              <input
+                required
+                min="0"
+                step="1"
+                type="number"
+                value={editingStock.form.availableQuantity}
+                onChange={(event) =>
+                  setEditingStock({
+                    ...editingStock,
+                    form: {
+                      ...editingStock.form,
+                      availableQuantity: event.target.value,
+                    },
+                  })
+                }
+                className={inputClass}
+              />
+            </label>
+            <label>
+              <span className={labelClass}>Purchase Cost</span>
+              <input
+                required
+                min="0"
+                step="0.01"
+                type="number"
+                value={editingStock.form.unitCost}
+                onChange={(event) =>
+                  setEditingStock({
+                    ...editingStock,
+                    form: { ...editingStock.form, unitCost: event.target.value },
+                  })
+                }
+                className={inputClass}
+              />
+            </label>
+            <label>
+              <span className={labelClass}>Selling Price</span>
+              <input
+                required
+                min="0"
+                step="0.01"
+                type="number"
+                value={editingStock.form.sellingPrice}
+                onChange={(event) =>
+                  setEditingStock({
+                    ...editingStock,
+                    form: {
+                      ...editingStock.form,
+                      sellingPrice: event.target.value,
+                    },
+                  })
+                }
+                className={inputClass}
+              />
+            </label>
+            <label className="sm:col-span-2 xl:col-span-4">
+              <span className={labelClass}>Description</span>
+              <textarea
+                rows={2}
+                value={editingStock.form.description}
+                onChange={(event) =>
+                  setEditingStock({
+                    ...editingStock,
+                    form: {
+                      ...editingStock.form,
+                      description: event.target.value,
+                    },
+                  })
+                }
+                className={inputClass}
+              />
+            </label>
+            <div className="flex justify-end gap-3 border-t border-slate-100 pt-4 sm:col-span-2 xl:col-span-4">
+              <button
+                type="button"
+                onClick={() => setEditingStock(null)}
+                disabled={savingEdit}
+                className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+              >
+                Cancel
+              </button>
+              <button
+                disabled={savingEdit}
+                className="rounded-xl bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-60"
+              >
+                {savingEdit ? "Saving..." : "Save changes"}
+              </button>
+            </div>
+          </form>
+        </section>
+      )}
 
       {/* Record Stock Movement */}
       <section className="mb-8 overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-sm">

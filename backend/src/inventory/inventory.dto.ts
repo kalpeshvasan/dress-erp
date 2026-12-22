@@ -24,6 +24,10 @@ export class CreateStockEntryDto {
   @IsString()
   category?: string;
 
+  @IsOptional()
+  @IsString()
+  size?: string;
+
   @Type(() => Number)
   @IsInt()
   @Min(1)
@@ -58,6 +62,48 @@ export class CreateStockEntryDto {
   @IsOptional()
   @IsDateString()
   manufacturingDate?: string;
+}
+
+export class UpdateInventoryItemDto {
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  dressCode?: string;
+
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  name?: string;
+
+  @IsOptional()
+  @IsString()
+  category?: string | null;
+
+  @IsOptional()
+  @IsString()
+  size?: string | null;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  availableQuantity?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0)
+  unitCost?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0)
+  sellingPrice?: number;
+
+  @IsOptional()
+  @IsString()
+  description?: string | null;
 }
 
 export class CreateStockMovementDto {
