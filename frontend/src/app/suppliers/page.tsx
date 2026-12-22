@@ -36,6 +36,12 @@ type Supplier = {
   phone?: string | null;
   email?: string | null;
   address?: string | null;
+  gstNo?: string | null;
+  bankAccountHolder?: string | null;
+  bankName?: string | null;
+  bankAccountNumber?: string | null;
+  bankIfscCode?: string | null;
+  bankBranch?: string | null;
   purchaseHistory: Purchase[];
   payableHistory: Payable[];
   totalPurchases: number;
@@ -47,6 +53,12 @@ type SupplierForm = {
   phone: string;
   email: string;
   address: string;
+  gstNo: string;
+  bankAccountHolder: string;
+  bankName: string;
+  bankAccountNumber: string;
+  bankIfscCode: string;
+  bankBranch: string;
 };
 
 const emptyForm = (): SupplierForm => ({
@@ -54,6 +66,12 @@ const emptyForm = (): SupplierForm => ({
   phone: "",
   email: "",
   address: "",
+  gstNo: "",
+  bankAccountHolder: "",
+  bankName: "",
+  bankAccountNumber: "",
+  bankIfscCode: "",
+  bankBranch: "",
 });
 
 const currency = new Intl.NumberFormat("en-IN", {
@@ -90,6 +108,7 @@ export default function SuppliersPage() {
   const [query, setQuery] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [toast, setToast] = useState<string | null>(null);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -131,7 +150,13 @@ export default function SuppliersPage() {
         supplier.name.toLocaleLowerCase().includes(needle) ||
         supplier.phone?.toLocaleLowerCase().includes(needle) ||
         supplier.email?.toLocaleLowerCase().includes(needle) ||
-        supplier.address?.toLocaleLowerCase().includes(needle),
+        supplier.address?.toLocaleLowerCase().includes(needle) ||
+        supplier.gstNo?.toLocaleLowerCase().includes(needle) ||
+        supplier.bankAccountHolder?.toLocaleLowerCase().includes(needle) ||
+        supplier.bankName?.toLocaleLowerCase().includes(needle) ||
+        supplier.bankAccountNumber?.toLocaleLowerCase().includes(needle) ||
+        supplier.bankIfscCode?.toLocaleLowerCase().includes(needle) ||
+        supplier.bankBranch?.toLocaleLowerCase().includes(needle),
     );
   }, [suppliers, query]);
 
@@ -169,6 +194,12 @@ export default function SuppliersPage() {
       phone: supplier.phone ?? "",
       email: supplier.email ?? "",
       address: supplier.address ?? "",
+      gstNo: supplier.gstNo ?? "",
+      bankAccountHolder: supplier.bankAccountHolder ?? "",
+      bankName: supplier.bankName ?? "",
+      bankAccountNumber: supplier.bankAccountNumber ?? "",
+      bankIfscCode: supplier.bankIfscCode ?? "",
+      bankBranch: supplier.bankBranch ?? "",
     });
     setError("");
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -194,6 +225,12 @@ export default function SuppliersPage() {
           phone: form.phone.trim() || undefined,
           email: form.email.trim() || undefined,
           address: form.address.trim() || undefined,
+          gstNo: form.gstNo.trim(),
+          bankAccountHolder: form.bankAccountHolder.trim(),
+          bankName: form.bankName.trim(),
+          bankAccountNumber: form.bankAccountNumber.trim(),
+          bankIfscCode: form.bankIfscCode.trim(),
+          bankBranch: form.bankBranch.trim(),
         }),
       });
       setForm(emptyForm());
@@ -211,6 +248,37 @@ export default function SuppliersPage() {
       );
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function deleteSupplier(supplier: Supplier) {
+    if (!supplier.id) return;
+
+    const confirmed = window.confirm(
+      `Delete ${supplier.name}'s supplier profile? Purchase and payment history will be retained and may still appear as a historical supplier.`,
+    );
+    if (!confirmed) return;
+
+    setDeletingId(supplier.id);
+    setError("");
+    try {
+      await apiRequest(`/suppliers/${supplier.id}`, { method: "DELETE" });
+      if (editingId === supplier.id) {
+        setEditingId(null);
+        setForm(emptyForm());
+        setShowForm(false);
+      }
+      if (expandedKey === supplier.id) setExpandedKey(null);
+      await loadSuppliers();
+      showToast(
+        `${supplier.name} profile deleted. Purchase and payment history was retained.`,
+      );
+    } catch (cause) {
+      setError(
+        cause instanceof Error ? cause.message : "Unable to delete supplier",
+      );
+    } finally {
+      setDeletingId(null);
     }
   }
 
@@ -382,6 +450,74 @@ export default function SuppliersPage() {
               />
             </label>
 
+            <label className="text-sm font-medium text-slate-700">
+              GST Number
+              <input
+                placeholder="e.g. 24ABCDE1234F1Z5"
+                value={form.gstNo}
+                onChange={(event) =>
+                  setForm({ ...form, gstNo: event.target.value })
+                }
+                className={inputClass}
+              />
+            </label>
+
+            <label className="text-sm font-medium text-slate-700">
+              Account Holder Name
+              <input
+                value={form.bankAccountHolder}
+                onChange={(event) =>
+                  setForm({ ...form, bankAccountHolder: event.target.value })
+                }
+                className={inputClass}
+              />
+            </label>
+
+            <label className="text-sm font-medium text-slate-700">
+              Bank Name
+              <input
+                value={form.bankName}
+                onChange={(event) =>
+                  setForm({ ...form, bankName: event.target.value })
+                }
+                className={inputClass}
+              />
+            </label>
+
+            <label className="text-sm font-medium text-slate-700">
+              Account Number
+              <input
+                inputMode="numeric"
+                value={form.bankAccountNumber}
+                onChange={(event) =>
+                  setForm({ ...form, bankAccountNumber: event.target.value })
+                }
+                className={inputClass}
+              />
+            </label>
+
+            <label className="text-sm font-medium text-slate-700">
+              IFSC Code
+              <input
+                value={form.bankIfscCode}
+                onChange={(event) =>
+                  setForm({ ...form, bankIfscCode: event.target.value })
+                }
+                className={inputClass}
+              />
+            </label>
+
+            <label className="text-sm font-medium text-slate-700">
+              Branch
+              <input
+                value={form.bankBranch}
+                onChange={(event) =>
+                  setForm({ ...form, bankBranch: event.target.value })
+                }
+                className={inputClass}
+              />
+            </label>
+
             <div className="flex flex-wrap items-center gap-3 pt-2 sm:col-span-2 xl:col-span-4">
               <button
                 type="submit"
@@ -456,7 +592,7 @@ export default function SuppliersPage() {
           </div>
         ) : filteredSuppliers.length ? (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[880px] text-left text-sm">
+            <table className="w-full min-w-[1040px] text-left text-sm">
               <thead className="border-b border-slate-100 bg-slate-50/80 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                 <tr>
                   <th className="px-6 py-3.5">Supplier / Vendor</th>
@@ -481,6 +617,10 @@ export default function SuppliersPage() {
                         )
                       }
                       onEdit={() => prepareEdit(supplier)}
+                      onDelete={() => void deleteSupplier(supplier)}
+                      deleting={Boolean(
+                        supplier.id && deletingId === supplier.id,
+                      )}
                     />
                   );
                 })}
@@ -561,12 +701,25 @@ function SupplierRows({
   expanded,
   onToggle,
   onEdit,
+  onDelete,
+  deleting,
 }: {
   supplier: Supplier;
   expanded: boolean;
   onToggle: () => void;
   onEdit: () => void;
+  onDelete: () => void;
+  deleting: boolean;
 }) {
+  const supplierDetails = [
+    ["GST Number", supplier.gstNo],
+    ["Account Holder", supplier.bankAccountHolder],
+    ["Bank Name", supplier.bankName],
+    ["Account Number", supplier.bankAccountNumber],
+    ["IFSC Code", supplier.bankIfscCode],
+    ["Branch", supplier.bankBranch],
+  ];
+
   return (
     <>
       <tr
@@ -640,18 +793,30 @@ function SupplierRows({
           <div className="inline-flex items-center gap-2">
             <button
               type="button"
+              aria-expanded={expanded}
               onClick={onToggle}
               className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-50"
             >
-              {expanded ? "Hide history" : "History"}
+              {expanded ? "Collapse details" : "Expand details"}
             </button>
             <button
               type="button"
+              disabled={deleting}
               onClick={onEdit}
               className="rounded-lg px-3 py-1.5 text-xs font-semibold text-indigo-600 transition hover:bg-indigo-50"
             >
               {supplier.id ? "Edit" : "Add details"}
             </button>
+            {supplier.id && (
+              <button
+                type="button"
+                disabled={deleting}
+                onClick={onDelete}
+                className="rounded-lg px-3 py-1.5 text-xs font-semibold text-rose-600 transition hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {deleting ? "Deleting..." : "Delete"}
+              </button>
+            )}
           </div>
         </td>
       </tr>
@@ -660,6 +825,24 @@ function SupplierRows({
         <tr className="bg-slate-50/80">
           <td colSpan={6} className="px-6 py-5">
             <div className="grid gap-5 lg:grid-cols-2">
+              <section className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-sm lg:col-span-2">
+                <h3 className="text-sm font-semibold text-slate-900">
+                  GST &amp; Bank Details
+                </h3>
+                <dl className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                  {supplierDetails.map(([label, value]) => (
+                    <div key={label}>
+                      <dt className="text-xs font-medium text-slate-500">
+                        {label}
+                      </dt>
+                      <dd className="mt-1 break-words text-sm text-slate-900">
+                        {value || "—"}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              </section>
+
               {/* Purchase History */}
               <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-sm">
                 <div className="mb-4 flex items-center justify-between gap-2">

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
@@ -144,6 +145,12 @@ export default function LoginPage() {
                   >
                     Password
                   </label>
+                  <Link
+                    href="/forgot-password"
+                    className="text-xs font-medium text-indigo-600 transition hover:text-indigo-800"
+                  >
+                    Forgot password?
+                  </Link>
                 </div>
                 <div className="relative">
                   <input

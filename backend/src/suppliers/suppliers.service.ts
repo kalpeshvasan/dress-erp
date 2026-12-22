@@ -37,6 +37,12 @@ export class SuppliersService {
         phone: string | null;
         email: string | null;
         address: string | null;
+        gstNo: string | null;
+        bankAccountHolder: string | null;
+        bankName: string | null;
+        bankAccountNumber: string | null;
+        bankIfscCode: string | null;
+        bankBranch: string | null;
         purchaseHistory: {
           id: string;
           date: Date;
@@ -67,6 +73,12 @@ export class SuppliersService {
           phone: null,
           email: null,
           address: null,
+          gstNo: null,
+          bankAccountHolder: null,
+          bankName: null,
+          bankAccountNumber: null,
+          bankIfscCode: null,
+          bankBranch: null,
           purchaseHistory: [],
           payableHistory: [],
         };
@@ -82,6 +94,12 @@ export class SuppliersService {
       record.phone = supplier.phone;
       record.email = supplier.email;
       record.address = supplier.address;
+      record.gstNo = supplier.gstNo;
+      record.bankAccountHolder = supplier.bankAccountHolder;
+      record.bankName = supplier.bankName;
+      record.bankAccountNumber = supplier.bankAccountNumber;
+      record.bankIfscCode = supplier.bankIfscCode;
+      record.bankBranch = supplier.bankBranch;
     }
 
     for (const purchase of purchases) {
@@ -142,6 +160,12 @@ export class SuppliersService {
       phone: dto.phone?.trim() || null,
       email: dto.email?.trim() || null,
       address: dto.address?.trim() || null,
+      gstNo: dto.gstNo?.trim() || null,
+      bankAccountHolder: dto.bankAccountHolder?.trim() || null,
+      bankName: dto.bankName?.trim() || null,
+      bankAccountNumber: dto.bankAccountNumber?.trim() || null,
+      bankIfscCode: dto.bankIfscCode?.trim() || null,
+      bankBranch: dto.bankBranch?.trim() || null,
     };
     return existing
       ? this.prisma.supplier.update({ where: { id: existing.id }, data })
@@ -165,7 +189,33 @@ export class SuppliersService {
         ...(dto.address !== undefined
           ? { address: dto.address.trim() || null }
           : {}),
+        ...(dto.gstNo !== undefined ? { gstNo: dto.gstNo.trim() || null } : {}),
+        ...(dto.bankAccountHolder !== undefined
+          ? { bankAccountHolder: dto.bankAccountHolder.trim() || null }
+          : {}),
+        ...(dto.bankName !== undefined
+          ? { bankName: dto.bankName.trim() || null }
+          : {}),
+        ...(dto.bankAccountNumber !== undefined
+          ? { bankAccountNumber: dto.bankAccountNumber.trim() || null }
+          : {}),
+        ...(dto.bankIfscCode !== undefined
+          ? { bankIfscCode: dto.bankIfscCode.trim() || null }
+          : {}),
+        ...(dto.bankBranch !== undefined
+          ? { bankBranch: dto.bankBranch.trim() || null }
+          : {}),
       },
     });
+  }
+
+  async remove(id: string) {
+    const supplier = await this.prisma.supplier.findUnique({
+      where: { id },
+      select: { id: true },
+    });
+    if (!supplier) throw new NotFoundException('Supplier not found');
+
+    return this.prisma.supplier.delete({ where: { id } });
   }
 }

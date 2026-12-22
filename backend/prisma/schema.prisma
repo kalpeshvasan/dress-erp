@@ -68,13 +68,15 @@ enum StockMovementType {
 }
 
 model User {
-  id           String   @id @default(cuid())
-  name         String
-  email        String   @unique
-  passwordHash String
-  role         UserRole @default(OWNER)
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  id                     String    @id @default(cuid())
+  name                   String
+  email                  String    @unique
+  passwordHash           String
+  passwordResetTokenHash String?   @unique
+  passwordResetExpires   DateTime?
+  role                   UserRole  @default(OWNER)
+  createdAt              DateTime  @default(now())
+  updatedAt              DateTime  @updatedAt
 }
 
 model Customer {
@@ -89,13 +91,19 @@ model Customer {
 }
 
 model Supplier {
-  id        String   @id @default(cuid())
-  name      String
-  phone     String?
-  email     String?
-  address   String?
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id                 String   @id @default(cuid())
+  name               String
+  phone              String?
+  email              String?
+  address            String?
+  gstNo              String?
+  bankAccountHolder  String?
+  bankName           String?
+  bankAccountNumber  String?
+  bankIfscCode       String?
+  bankBranch         String?
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
 }
 
 model Dress {
