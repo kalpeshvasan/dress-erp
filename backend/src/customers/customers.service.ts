@@ -76,6 +76,13 @@ export class CustomersService {
     });
   }
 
+  findOptions() {
+    return this.prisma.customer.findMany({
+      select: { id: true, name: true, phone: true, address: true },
+      orderBy: { name: 'asc' },
+    });
+  }
+
   create(dto: CreateCustomerDto) {
     return this.prisma.customer.create({
       data: {

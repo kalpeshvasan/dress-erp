@@ -18,6 +18,11 @@ import { CreateCustomerDto, UpdateCustomerDto } from './customers.dto';
 export class CustomersController {
   constructor(private readonly service: CustomersService) {}
 
+  @Get('options')
+  findOptions() {
+    return this.service.findOptions();
+  }
+
   @Get()
   findAll() {
     return this.service.findAll();

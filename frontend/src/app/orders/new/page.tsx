@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState, type ChangeEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import { useRouter } from "next/navigation";
+import { ChevronDown, Search } from "lucide-react";
 import AppShell from "@/components/AppShell";
 import { api, apiRequest } from "@/lib/api";
 
@@ -13,6 +14,12 @@ type Dress = {
   sellingPrice: number | string;
 };
 type DressResponse = { data: Dress[] };
+type CustomerOption = {
+  id: string;
+  name: string;
+  phone?: string | null;
+  address?: string | null;
+};
 type OrderStatus =
   | "NEW"
   | "CONFIRMED"
@@ -61,10 +68,14 @@ function FormSection({
 export default function NewOrderPage() {
   const router = useRouter();
   const [dresses, setDresses] = useState<Dress[]>([]);
+  const [customers, setCustomers] = useState<CustomerOption[]>([]);
   const [dressLoadError, setDressLoadError] = useState("");
+  const [customerLoadError, setCustomerLoadError] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [uploadingText, setUploadingText] = useState("");
+  const [customerPickerOpen, setCustomerPickerOpen] = useState(false);
+  const [customerSearch, setCustomerSearch] = useState("");
   const [images, setImages] = useState<File[]>([]);
   const [customer, setCustomer] = useState({
     name: "",
@@ -79,19 +90,67 @@ export default function NewOrderPage() {
     { dressCode: "", quantity: "1", unitPrice: "" },
   ]);
   const [advancePayment, setAdvancePayment] = useState("");
+  const [selectedCustomerId, setSelectedCustomerId] = useState("");
   const [paymentMode, setPaymentMode] = useState<PaymentMode>("CASH");
   const [status, setStatus] = useState<OrderStatus>("NEW");
   const [notes, setNotes] = useState("");
+  const customerPickerRef = useRef<HTMLDivElement>(null);
+  const customerSearchRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     api<DressResponse>("/dresses?limit=100")
       .then((response) => setDresses(response.data))
       .catch((cause) =>
         setDressLoadError(
-          cause instanceof Error ? cause.message : "Unable to load dress catalogue",
+          cause instanceof Error
+            ? cause.message
+            : "Unable to load dress catalogue",
         ),
       );
   }, []);
+
+  useEffect(() => {
+    api<CustomerOption[]>("/customers/options")
+      .then(setCustomers)
+      .catch((cause) =>
+        setCustomerLoadError(
+          cause instanceof Error ? cause.message : "Unable to load customers",
+        ),
+      );
+  }, []);
+
+  useEffect(() => {
+    if (!customerPickerOpen) return;
+
+    customerSearchRef.current?.focus();
+    const closeOnOutsideClick = (event: MouseEvent) => {
+      if (
+        event.target instanceof Node &&
+        !customerPickerRef.current?.contains(event.target)
+      ) {
+        setCustomerPickerOpen(false);
+      }
+    };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setCustomerPickerOpen(false);
+    };
+    document.addEventListener("mousedown", closeOnOutsideClick);
+    document.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.removeEventListener("mousedown", closeOnOutsideClick);
+      document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [customerPickerOpen]);
+
+  const filteredCustomers = useMemo(() => {
+    const search = customerSearch.trim().toLocaleLowerCase();
+    if (!search) return customers;
+    return customers.filter((savedCustomer) =>
+      [savedCustomer.name, savedCustomer.phone, savedCustomer.address].some(
+        (value) => value?.toLocaleLowerCase().includes(search),
+      ),
+    );
+  }, [customers, customerSearch]);
 
   const totalAmount = useMemo(
     () =>
@@ -106,16 +165,46 @@ export default function NewOrderPage() {
   const paymentStatus =
     remaining === 0 ? "Paid" : advance > 0 ? "Partially paid" : "Unpaid";
 
-  const updateCustomer = (
-    field: keyof typeof customer,
-    value: string,
-  ) => setCustomer((current) => ({ ...current, [field]: value }));
+  const updateCustomer = (field: keyof typeof customer, value: string) =>
+    setCustomer((current) => ({ ...current, [field]: value }));
 
-  const updateItem = (
-    index: number,
-    field: keyof OrderLine,
-    value: string,
-  ) => {
+  const chooseCustomer = (customerId: string) => {
+    setSelectedCustomerId(customerId);
+    if (customerId === "__NEW__") {
+      setCustomer((current) => ({
+        ...current,
+        name: "",
+        phone: "",
+        address: "",
+        deliveryAddress: "",
+      }));
+      return;
+    }
+
+    const selected = customers.find(
+      (savedCustomer) => savedCustomer.id === customerId,
+    );
+    if (!selected) {
+      setCustomer((current) => ({
+        ...current,
+        name: "",
+        phone: "",
+        address: "",
+        deliveryAddress: "",
+      }));
+      return;
+    }
+
+    setCustomer((current) => ({
+      ...current,
+      name: selected.name,
+      phone: selected.phone ?? "",
+      address: selected.address ?? "",
+      deliveryAddress: selected.address ?? "",
+    }));
+  };
+
+  const updateItem = (index: number, field: keyof OrderLine, value: string) => {
     setItems((current) =>
       current.map((item, itemIndex) => {
         if (itemIndex !== index) return item;
@@ -151,13 +240,18 @@ export default function NewOrderPage() {
   const uploadImages = async () => {
     const urls: string[] = [];
     for (let index = 0; index < images.length; index += 1) {
-      setUploadingText(`Uploading reference image ${index + 1} of ${images.length}…`);
+      setUploadingText(
+        `Uploading reference image ${index + 1} of ${images.length}…`,
+      );
       const body = new FormData();
       body.append("image", images[index]);
-      const result = await apiRequest<{ imageUrl: string }>("/dresses/upload-image", {
-        method: "POST",
-        body,
-      });
+      const result = await apiRequest<{ imageUrl: string }>(
+        "/dresses/upload-image",
+        {
+          method: "POST",
+          body,
+        },
+      );
       urls.push(result.imageUrl);
     }
     return urls;
@@ -166,16 +260,29 @@ export default function NewOrderPage() {
   const submit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setError("");
+    if (
+      !selectedCustomerId ||
+      (selectedCustomerId === "__NEW__" && !customer.name.trim())
+    ) {
+      setError("Select a party name before creating the order.");
+      return;
+    }
     if (!dresses.length) {
-      setError("Add at least one dress to the catalogue before creating an order.");
+      setError(
+        "Add at least one dress to the catalogue before creating an order.",
+      );
       return;
     }
     if (items.some((item) => !item.dressCode || amount(item.quantity) < 1)) {
-      setError("Choose a dress and enter a quantity of at least one for each line.");
+      setError(
+        "Choose a dress and enter a quantity of at least one for each line.",
+      );
       return;
     }
     if (advance > totalAmount) {
-      setError("Advance payment cannot be greater than the total order amount.");
+      setError(
+        "Advance payment cannot be greater than the total order amount.",
+      );
       return;
     }
 
@@ -216,7 +323,9 @@ export default function NewOrderPage() {
       router.push("/orders");
       router.refresh();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Unable to create order");
+      setError(
+        cause instanceof Error ? cause.message : "Unable to create order",
+      );
     } finally {
       setLoading(false);
       setUploadingText("");
@@ -241,43 +350,166 @@ export default function NewOrderPage() {
         >
           ← Orders
         </Link>
-        <h1 className="mt-3 text-3xl font-bold text-slate-900">Create New Order</h1>
+        <h1 className="mt-3 text-3xl font-bold text-slate-900">
+          Create New Order
+        </h1>
         <p className="mt-2 text-slate-500">
           Enter party details, add one or more dresses, and record the advance.
         </p>
       </div>
 
       {error && (
-        <p role="alert" className="mb-5 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700">
+        <p
+          role="alert"
+          className="mb-5 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700"
+        >
           {error}
         </p>
       )}
       {dressLoadError && (
-        <p role="alert" className="mb-5 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
+        <p
+          role="alert"
+          className="mb-5 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800"
+        >
           Unable to load the dress catalogue: {dressLoadError}
+        </p>
+      )}
+      {customerLoadError && (
+        <p
+          role="alert"
+          className="mb-5 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800"
+        >
+          Unable to load saved customers: {customerLoadError}. You can still
+          enter party details manually.
         </p>
       )}
 
       <form onSubmit={submit} className="space-y-5">
         <FormSection number="1" title="Party Information">
           <div className="grid gap-4 md:grid-cols-2">
-            <label className="text-sm font-medium text-slate-700">
-              Party Name *
-              <input
-                required
-                value={customer.name}
-                onChange={(event) => updateCustomer("name", event.target.value)}
-                className={inputClass}
-                placeholder="Customer or shop name"
-              />
-            </label>
+            <div>
+              <label
+                id="party-name-label"
+                className="text-sm font-medium text-slate-700"
+              >
+                Party Name *
+              </label>
+              <div ref={customerPickerRef} className="relative">
+                <button
+                  type="button"
+                  aria-labelledby="party-name-label"
+                  aria-haspopup="listbox"
+                  aria-expanded={customerPickerOpen}
+                  aria-required="true"
+                  onClick={() => setCustomerPickerOpen((current) => !current)}
+                  className={`${inputClass} flex items-center justify-between bg-white text-left`}
+                >
+                  <span className="truncate">
+                    {customers.find(
+                      (savedCustomer) =>
+                        savedCustomer.id === selectedCustomerId,
+                    )?.name || "Select a customer"}
+                  </span>
+                  <ChevronDown
+                    size={16}
+                    aria-hidden="true"
+                    className="ml-2 shrink-0 text-slate-500"
+                  />
+                </button>
+                {customerPickerOpen && (
+                  <div className="absolute z-20 mt-2 w-full overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl">
+                    <div className="relative border-b border-slate-100 p-2">
+                      <Search
+                        size={16}
+                        aria-hidden="true"
+                        className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"
+                      />
+                      <input
+                        ref={customerSearchRef}
+                        type="search"
+                        value={customerSearch}
+                        onChange={(event) =>
+                          setCustomerSearch(event.target.value)
+                        }
+                        onKeyDown={(event) => {
+                          if (event.key === "Escape") {
+                            setCustomerPickerOpen(false);
+                          }
+                        }}
+                        placeholder="Search customers..."
+                        aria-label="Search customers"
+                        className="w-full rounded-lg border border-slate-200 py-2 pl-9 pr-3 text-sm outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100"
+                      />
+                    </div>
+                    <div
+                      role="listbox"
+                      aria-labelledby="party-name-label"
+                      className="max-h-60 overflow-y-auto p-1"
+                    >
+                      {filteredCustomers.map((savedCustomer) => (
+                        <button
+                          key={savedCustomer.id}
+                          type="button"
+                          role="option"
+                          aria-selected={
+                            selectedCustomerId === savedCustomer.id
+                          }
+                          onClick={() => {
+                            chooseCustomer(savedCustomer.id);
+                            setCustomerPickerOpen(false);
+                            setCustomerSearch("");
+                          }}
+                          className="block w-full rounded-lg px-3 py-2 text-left text-sm text-slate-700 hover:bg-indigo-50 hover:text-slate-900"
+                        >
+                          <span className="block font-medium">
+                            {savedCustomer.name}
+                          </span>
+                          {(savedCustomer.phone || savedCustomer.address) && (
+                            <span className="mt-0.5 block truncate text-xs text-slate-500">
+                              {[savedCustomer.phone, savedCustomer.address]
+                                .filter(Boolean)
+                                .join(" · ")}
+                            </span>
+                          )}
+                        </button>
+                      ))}
+                      {!filteredCustomers.length && (
+                        <p className="px-3 py-2 text-sm text-slate-500">
+                          No matching customers.
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+              {selectedCustomerId === "__NEW__" && (
+                <label
+                  htmlFor="new-party-name"
+                  className="mt-3 block text-sm font-medium text-slate-700"
+                >
+                  New Party Name *
+                  <input
+                    id="new-party-name"
+                    required
+                    value={customer.name}
+                    onChange={(event) =>
+                      updateCustomer("name", event.target.value)
+                    }
+                    className={inputClass}
+                    placeholder="Customer or shop name"
+                  />
+                </label>
+              )}
+            </div>
             <label className="text-sm font-medium text-slate-700">
               Contact Number *
               <input
                 required
                 type="tel"
                 value={customer.phone}
-                onChange={(event) => updateCustomer("phone", event.target.value)}
+                onChange={(event) =>
+                  updateCustomer("phone", event.target.value)
+                }
                 className={inputClass}
                 placeholder="Mobile number"
               />
@@ -286,7 +518,9 @@ export default function NewOrderPage() {
               Location
               <input
                 value={customer.address}
-                onChange={(event) => updateCustomer("address", event.target.value)}
+                onChange={(event) =>
+                  updateCustomer("address", event.target.value)
+                }
                 className={inputClass}
                 placeholder="City, area, or shop address"
               />
@@ -297,7 +531,9 @@ export default function NewOrderPage() {
                 required
                 type="date"
                 value={customer.orderDate}
-                onChange={(event) => updateCustomer("orderDate", event.target.value)}
+                onChange={(event) =>
+                  updateCustomer("orderDate", event.target.value)
+                }
                 className={inputClass}
               />
             </label>
@@ -307,7 +543,9 @@ export default function NewOrderPage() {
                 type="date"
                 min={customer.orderDate}
                 value={customer.deliveryDate}
-                onChange={(event) => updateCustomer("deliveryDate", event.target.value)}
+                onChange={(event) =>
+                  updateCustomer("deliveryDate", event.target.value)
+                }
                 className={inputClass}
               />
             </label>
@@ -315,7 +553,9 @@ export default function NewOrderPage() {
               Delivery Address
               <input
                 value={customer.deliveryAddress}
-                onChange={(event) => updateCustomer("deliveryAddress", event.target.value)}
+                onChange={(event) =>
+                  updateCustomer("deliveryAddress", event.target.value)
+                }
                 className={inputClass}
                 placeholder="Where the order should be delivered"
               />
@@ -410,7 +650,10 @@ export default function NewOrderPage() {
                     </button>
                   </div>
                   <p className="text-xs text-slate-500 md:col-span-5">
-                    Line total: {currency.format(amount(item.quantity) * amount(item.unitPrice))}
+                    Line total:{" "}
+                    {currency.format(
+                      amount(item.quantity) * amount(item.unitPrice),
+                    )}
                   </p>
                 </div>
               );
@@ -494,7 +737,9 @@ export default function NewOrderPage() {
               <input
                 type="date"
                 value={customer.dueDate}
-                onChange={(event) => updateCustomer("dueDate", event.target.value)}
+                onChange={(event) =>
+                  updateCustomer("dueDate", event.target.value)
+                }
                 className={inputClass}
               />
             </label>
@@ -502,7 +747,9 @@ export default function NewOrderPage() {
               Order Status
               <select
                 value={status}
-                onChange={(event) => setStatus(event.target.value as OrderStatus)}
+                onChange={(event) =>
+                  setStatus(event.target.value as OrderStatus)
+                }
                 className={inputClass}
               >
                 {statusOptions.map(([value, label]) => (
@@ -522,7 +769,7 @@ export default function NewOrderPage() {
                 placeholder="Fabric, sizing, packaging, or other requirements"
               />
             </label>
-            <label className="text-sm font-medium text-slate-700 md:col-span-2 xl:col-span-3">
+            {/* <label className="text-sm font-medium text-slate-700 md:col-span-2 xl:col-span-3">
               Reference Dress Images
               <input
                 type="file"
@@ -539,7 +786,7 @@ export default function NewOrderPage() {
                   {images.map((image) => image.name).join(", ")}
                 </span>
               )}
-            </label>
+            </label> */}
           </div>
         </FormSection>
 
@@ -558,7 +805,7 @@ export default function NewOrderPage() {
           <button
             type="submit"
             disabled={loading || !!dressLoadError}
-            className="rounded-xl bg-brand px-5 py-3 text-sm font-semibold text-white hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+            className="rounded-xl bg-slate-900 px-5 py-3 text-sm font-semibold text-white hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {loading ? "Saving order…" : "Create Order"}
           </button>
