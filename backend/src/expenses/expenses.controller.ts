@@ -12,15 +12,17 @@ import {
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { randomUUID } from 'crypto';
-import { mkdirSync } from 'fs';
 import { diskStorage } from 'multer';
-import { join } from 'path';
 import type { Request } from 'express';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import {
+  ensureUploadDirectory,
+  getUploadDirectory,
+} from '../utils/upload-directory';
 import { ExpensesService } from './expenses.service';
 import { CreateExpenseDto } from './expenses.dto';
 
-const uploadDirectory = join(__dirname, '..', '..', 'uploads');
+const uploadDirectory = getUploadDirectory();
 const receiptExtensions: Record<string, string> = {
   'image/jpeg': '.jpg',
   'image/png': '.png',
@@ -40,7 +42,7 @@ export class ExpensesController {
     FileInterceptor('receipt', {
       storage: diskStorage({
         destination: (_request, _file, callback) => {
-          mkdirSync(uploadDirectory, { recursive: true });
+          ensureUploadDirectory();
           callback(null, uploadDirectory);
         },
         filename: (_request, file, callback) => {

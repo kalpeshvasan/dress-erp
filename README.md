@@ -36,6 +36,8 @@ npm run start:dev
 Backend runs at `http://localhost:4000`.
 Swagger docs: `http://localhost:4000/api/docs`.
 
+On Vercel, uploads are written to its temporary `/tmp` directory so the API can run on the read-only filesystem. Those files are not durable; use external object storage for persistent dress images and expense receipts.
+
 ## 3. Frontend
 In another terminal:
 ```bash

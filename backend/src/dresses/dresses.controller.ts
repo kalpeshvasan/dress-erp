@@ -15,15 +15,17 @@ import {
 import { FileInterceptor } from '@nestjs/platform-express';
 import { diskStorage } from 'multer';
 import { randomUUID } from 'crypto';
-import { mkdirSync } from 'fs';
-import { join } from 'path';
 import type { Request } from 'express';
 
 import { DressesService } from './dresses.service';
 import { CreateDressDto } from './dto/create-dress.dto';
 import { UpdateDressDto } from './dto/update-dress.dto';
+import {
+  ensureUploadDirectory,
+  getUploadDirectory,
+} from '../utils/upload-directory';
 
-const uploadDirectory = join(__dirname, '..', '..', 'uploads');
+const uploadDirectory = getUploadDirectory();
 const imageExtensions: Record<string, string> = {
   'image/jpeg': '.jpg',
   'image/png': '.png',
@@ -39,7 +41,7 @@ export class DressesController {
     FileInterceptor('image', {
       storage: diskStorage({
         destination: (_request, _file, callback) => {
-          mkdirSync(uploadDirectory, { recursive: true });
+          ensureUploadDirectory();
           callback(null, uploadDirectory);
         },
         filename: (_request, file, callback) => {

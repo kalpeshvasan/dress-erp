@@ -2,14 +2,12 @@ import { ValidationPipe } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
 import type { NestExpressApplication } from "@nestjs/platform-express";
 import { SwaggerModule, DocumentBuilder } from "@nestjs/swagger";
-import { mkdirSync } from "fs";
-import { join } from "path";
 import { AppModule } from "./app.module";
+import { ensureUploadDirectory } from "./utils/upload-directory";
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
-  const uploadDirectory = join(__dirname, "..", "uploads");
-  mkdirSync(uploadDirectory, { recursive: true });
+  const uploadDirectory = ensureUploadDirectory();
   app.useStaticAssets(uploadDirectory, { prefix: "/uploads/" });
   app.enableCors({
     origin: process.env.FRONTEND_URL || "http://localhost:3000",
