@@ -1,4 +1,4 @@
-import { Transform, Type } from 'class-transformer';
+import { Transform, Type } from "class-transformer";
 import {
   IsDateString,
   IsEnum,
@@ -7,12 +7,12 @@ import {
   IsOptional,
   IsString,
   Min,
-} from 'class-validator';
-import { PartialType } from '@nestjs/mapped-types';
+} from "class-validator";
+import { PartialType } from "@nestjs/swagger";
 
 export enum EmployeeStatus {
-  ACTIVE = 'ACTIVE',
-  INACTIVE = 'INACTIVE',
+  ACTIVE = "ACTIVE",
+  INACTIVE = "INACTIVE",
 }
 
 export class CreateEmployeeDto {
@@ -38,7 +38,7 @@ export class CreateEmployeeDto {
 
   @IsOptional()
   @Transform(({ value }) =>
-    value === null || value === '' ? null : Number(value),
+    value === null || value === "" ? null : Number(value),
   )
   @IsNumber()
   @Min(0)
